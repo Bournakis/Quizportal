@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Quiz Prototype</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --text:#0b1220; --accent:#007aff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b0b0f; --card:#0f1115; --text:#e6eef8; --accent:#0a84ff; }
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{margin:0;background:linear-gradient(180deg,var(--bg),#fff);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .app{width:100%;max-width:980px;}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+  h1{font-size:20px;margin:0;}
+  .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.08);}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  input,select,textarea,button{font-size:15px;padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:transparent;color:var(--text);}
+  button{cursor:pointer;background:var(--accent);color:white;border:none;}
+  .muted{color:gray;font-size:13px;}
+  .admin-panel, .take-panel, .quiz-panel{margin-top:12px;}
+  .question{font-weight:600;margin-bottom:8px;}
+  .options{display:flex;flex-direction:column;gap:8px;}
+  .opt{display:flex;align-items:center;gap:8px;padding:10px;border-radius:8px;border:1px solid #e6e9ef;}
+  .small{font-size:13px;padding:6px 8px;border-radius:6px;}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;}
+  .hidden{display:none;}
+  @media (max-width:640px){ .row{flex-direction:column;} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Quiz Prototype</h1>
+    <div class="flex-between" style="gap:12px;">
+      <label class="muted">Lang</label>
+      <select id="langSwitch" class="small">
+        <option value="fr">FR</option>
+        <option value="en">EN</option>
+      </select>
+      <button id="btnAdmin" class="small">Admin</button>
+      <button id="btnTake" class="small">Take Quiz</button>
+    </div>
+  </header>
+
+  <div id="main" class="card">
+    <div id="home">
+      <p class="muted">Prototype minimal pour créer et passer des quiz. Les données sont stockées localement.</p>
+    </div>
+
+    <!-- Admin Login -->
+    <div id="adminLogin" class="hidden">
+      <h3>Admin Login</h3>
+      <div class="row">
+        <input id="adminUser" placeholder="Utilisateur" value="admin" />
+        <input id="adminPass" placeholder="Mot de passe" type="password" value="password123" />
+        <button id="loginBtn">Se connecter</button>
+      </div>
+      <p class="muted">Identifiants prototype : admin / password123</p>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="hidden admin-panel">
+      <div class="flex-between">
+        <h3>Admin</h3>
+        <div>
+          <button id="logoutBtn" class="small">Logout</button>
+        </div>
+      </div>
+
+      <section class="card" style="margin-top:12px;">
+        <h4>Créer / Importer un quiz</h4>
+        <div class="row">
+          <input id="quizCode" placeholder="Code du quiz (unique)" />
+          <input id="timePerQ" type="number" placeholder="Temps par question (s)" value="30" />
+          <select id="orderMode"><option value="fixed">Ordre fixe</option><option value="random">Aléatoire</option></select>
+          <input id="maxAttempts" type="number" placeholder="Max essais" value="1" min="1" />
+        </div>
+        <div style="margin-top:8px;" class="row">
+          <label>Ouverture</label><input id="openAt" type="datetime-local" />
+          <label>Fermeture</label><input id="closeAt" type="datetime-local" />
+        </div>
+        <div style="margin-top:8px;">
+          <input id="csvFile" type="file" accept=".csv" />
+          <button id="importBtn">Importer CSV</button>
+          <button id="saveQuizBtn">Enregistrer quiz</button>
+        </div>
+      </section>
+
+      <section style="margin-top:12px;">
+        <h4>Quiz existants</h4>
+        <div id="quizList"></div>
+      </section>
+
+      <section style="margin-top:12px;">
+        <h4>Résultats</h4>
+        <div id="resultsList"></div>
+        <button id="exportAllBtn" class="small">Exporter tous résultats (CSV)</button>
+      </section>
+    </div>
+
+    <!-- Take Quiz -->
+    <div id="takePanel" class="hidden take-panel">
+      <h3>Participer</h3>
+      <div class="row">
+        <input id="pFirst" placeholder="Prénom" />
+        <input id="pLast" placeholder="Nom" />
+        <input id="pEmail" placeholder="Email scolaire" />
+        <input id="pCode" placeholder="Code du quiz" />
+        <button id="startBtn">Commencer</button>
+      </div>
+      <p id="takeMsg" class="muted"></p>
+    </div>
+
+    <!-- Quiz Panel -->
+    <div id="quizPanel" class="hidden quiz-panel">
+      <div class="flex-between">
+        <div>
+          <strong id="qIndex">Q1</strong> / <span id="qTotal">0</span>
+        </div>
+        <div>
+          <span id="timer" class="muted">00:00</span>
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <div id="questionText" class="question"></div>
+        <div id="options" class="options"></div>
+      </div>
+      <div style="margin-top:12px;" class="flex-between">
+        <div class="muted">Tentative <span id="attemptInfo">1</span></div>
+        <div>
+          <button id="nextBtn" class="small">Suivant</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Panel -->
+    <div id="endPanel" class="hidden">
+      <h3>Merci</h3>
+      <p id="scoreText"></p>
+      <button id="backHome" class="small">Retour</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ====== Prototype JS ====== */
+/* Storage keys */
+const STORAGE = { QUIZZES: 'proto_quizzes_v1', RESULTS: 'proto_results_v1', ATTEMPTS: 'proto_attempts_v1' };
+
+/* Simple i18n */
+const T = {
+  fr: {
+    loginFail: 'Identifiants incorrects',
+    quizNotFound: 'Quiz introuvable ou fermé',
+    alreadyTried: 'Vous avez déjà atteint le nombre maximal d\'essais pour ce quiz',
+    saved: 'Quiz enregistré',
+    imported: 'CSV importé',
+    noFile: 'Aucun fichier sélectionné',
+    invalidCSV: 'CSV invalide'
+  },
+  en: {
+    loginFail: 'Invalid credentials',
+    quizNotFound: 'Quiz not found or closed',
+    alreadyTried: 'You have reached the maximum attempts for this quiz',
+    saved: 'Quiz saved',
+    imported: 'CSV imported',
+    noFile: 'No file selected',
+    invalidCSV: 'Invalid CSV'
+  }
+};
+let lang = localStorage.getItem('proto_lang') || 'fr';
+document.getElementById('langSwitch').value = lang;
+document.getElementById('langSwitch').addEventListener('change', e=>{ lang=e.target.value; localStorage.setItem('proto_lang',lang); });
+
+/* UI refs */
+const adminLogin = document.getElementById('adminLogin');
+const adminPanel = document.getElementById('adminPanel');
+const takePanel = document.getElementById('takePanel');
+const quizPanel = document.getElementById('quizPanel');
+const endPanel = document.getElementById('endPanel');
+const home = document.getElementById('home');
+
+document.getElementById('btnAdmin').onclick = ()=>{ hideAll(); adminLogin.classList.remove('hidden'); };
+document.getElementById('btnTake').onclick = ()=>{ hideAll(); takePanel.classList.remove('hidden'); };
+
+/* Admin login (prototype: hardcoded) */
+document.getElementById('loginBtn').onclick = ()=>{
+  const u=document.getElementById('adminUser').value;
+  const p=document.getElementById('adminPass').value;
+  if(u==='admin' && p==='password123'){ hideAll(); adminPanel.classList.remove('hidden'); renderQuizList(); renderResultsList(); }
+  else alert(T[lang].loginFail);
+};
+document.getElementById('logoutBtn').onclick = ()=>{ hideAll(); home.classList.remove('hidden'); };
+
+/* Helpers */
+function hideAll(){ [home,adminLogin,adminPanel,takePanel,quizPanel,endPanel].forEach(el=>el.classList.add('hidden')); }
+function loadQuizzes(){ return JSON.parse(localStorage.getItem(STORAGE.QUIZZES) || '[]'); }
+function saveQuizzes(qs){ localStorage.setItem(STORAGE.QUIZZES, JSON.stringify(qs)); }
+function loadResults(){ return JSON.parse(localStorage.getItem(STORAGE.RESULTS) || '[]'); }
+function saveResults(r){ localStorage.setItem(STORAGE.RESULTS, JSON.stringify(r)); }
+
+/* Import CSV */
+document.getElementById('importBtn').onclick = async ()=>{
+  const f = document.getElementById('csvFile').files[0];
+  if(!f){ alert(T[lang].noFile); return; }
+  const txt = await f.text();
+  const rows = txt.split(/\r?\n/).map(r=>r.trim()).filter(r=>r);
+  const header = rows.shift().split(',').map(h=>h.trim().toLowerCase());
+  if(!header.includes('question') || !header.includes('good')){ alert(T[lang].invalidCSV); return; }
+  const questions = rows.map(r=>{
+    const cols = r.split(',');
+    return {
+      question: cols[0]||'',
+      props: [cols[1]||'',cols[2]||'',cols[3]||'',cols[4]||''].filter(Boolean),
+      good: (cols[5]||'').split(/[;,]/).map(x=>parseInt(x)).filter(n=>!isNaN(n)).map(n=>n-1)
+    };
+  }).slice(0,200);
+  window._importedQuestions = questions;
+  alert(T[lang].imported + ' ('+questions.length+' questions)');
+};
+
+/* Save quiz */
+document.getElementById('saveQuizBtn').onclick = ()=>{
+  const code = document.getElementById('quizCode').value.trim();
+  if(!code){ alert('Code requis'); return; }
+  const qs = loadQuizzes();
+  const existing = qs.find(q=>q.code===code);
+  const quiz = {
+    code,
+    timePerQ: parseInt(document.getElementById('timePerQ').value)||30,
+    order: document.getElementById('orderMode').value,
+    maxAttempts: parseInt(document.getElementById('maxAttempts').value)||1,
+    openAt: document.getElementById('openAt').value || null,
+    closeAt: document.getElementById('closeAt').value || null,
+    questions: window._importedQuestions || []
+  };
+  if(existing){
+    Object.assign(existing, quiz);
+  } else qs.push(quiz);
+  saveQuizzes(qs);
+  alert(T[lang].saved);
+  renderQuizList();
+};
+
+/* Render quiz list */
+function renderQuizList(){
+  const list = document.getElementById('quizList'); list.innerHTML='';
+  const qs = loadQuizzes();
+  if(qs.length===0){ list.innerHTML='<p class="muted">Aucun quiz</p>'; return; }
+  qs.forEach(q=>{
+    const el = document.createElement('div'); el.className='card'; el.style.marginBottom='8px';
+    el.innerHTML = `<div class="flex-between"><strong>${q.code}</strong><div><button class="small" data-code="${q.code}" data-act="view">Voir</button> <button class="small" data-code="${q.code}" data-act="del">Suppr</button> <button class="small" data-code="${q.code}" data-act="dup">Dupliquer</button></div></div>
+      <div class="muted">Questions: ${q.questions.length} • Temps/q: ${q.timePerQ}s • Ordre: ${q.order}</div>`;
+    list.appendChild(el);
+  });
+  list.querySelectorAll('button').forEach(b=>{
+    b.onclick = (e)=>{
+      const code = e.target.dataset.code; const act = e.target.dataset.act;
+      if(act==='del'){ if(confirm('Supprimer?')){ let qs=loadQuizzes(); qs=qs.filter(x=>x.code!==code); saveQuizzes(qs); renderQuizList(); } }
+      if(act==='dup'){ let qs=loadQuizzes(); const src=qs.find(x=>x.code===code); if(src){ const copy=JSON.parse(JSON.stringify(src)); copy.code = src.code + '_copy'; qs.push(copy); saveQuizzes(qs); renderQuizList(); } }
+      if(act==='view'){ const qs=loadQuizzes(); const q=qs.find(x=>x.code===code); alert(JSON.stringify({code:q.code,questions:q.questions.length},null,2)); }
+    };
+  });
+}
+
+/* Results */
+function renderResultsList(){
+  const el = document.getElementById('resultsList'); el.innerHTML='';
+  const res = loadResults();
+  if(res.length===0){ el.innerHTML='<p class="muted">Aucun résultat</p>'; return; }
+  res.forEach(r=>{
+    const row = document.createElement('div'); row.className='card'; row.style.marginBottom='8px';
+    row.innerHTML = `<div><strong>${r.quizCode}</strong> • ${r.first} ${r.last} • ${r.email} • ${r.scorePercent}% • note ${r.score20}</div>`;
+    el.appendChild(row);
+  });
+}
+
+/* Export results CSV */
+document.getElementById('exportAllBtn').onclick = ()=>{
+  const res = loadResults();
+  if(res.length===0){ alert('Aucun résultat'); return; }
+  const header = ['quizCode','first','last','email','scorePercent','score20','date'];
+  const rows = res.map(r=>header.map(h=>JSON.stringify(r[h]||'')).join(','));
+  const csv = [header.join(','), ...rows].join('\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='results.csv'; a.click(); URL.revokeObjectURL(url);
+};
+
+/* Take quiz */
+document.getElementById('startBtn').onclick = ()=>{
+  const first = document.getElementById('pFirst').value.trim();
+  const last = document.getElementById('pLast').value.trim();
+  const email = document.getElementById('pEmail').value.trim();
+  const code = document.getElementById('pCode').value.trim();
+  if(!first||!last||!email||!code){ document.getElementById('takeMsg').textContent='Tous les champs requis'; return; }
+  const qs = loadQuizzes(); const quiz = qs.find(q=>q.code===code);
+  if(!quiz){ document.getElementById('takeMsg').textContent = T[lang].quizNotFound; return; }
+  const now = new Date();
+  if(quiz.openAt && new Date(quiz.openAt) > now) { document.getElementById('takeMsg').textContent='Quiz pas encore ouvert'; return; }
+  if(quiz.closeAt && new Date(quiz.closeAt) < now) { document.getElementById('takeMsg').textContent='Quiz fermé'; return; }
+  const attempts = JSON.parse(localStorage.getItem(STORAGE.ATTEMPTS) || '{}');
+  const key = code + '::' + email.toLowerCase();
+  const used = attempts[key] || 0;
+  if(used >= (quiz.maxAttempts||1)){ document.getElementById('takeMsg').textContent = T[lang].alreadyTried; return; }
+  // prepare questions
+  let questions = JSON.parse(JSON.stringify(quiz.questions));
+  if(quiz.order==='random'){ questions = shuffle(questions); }
+  startQuiz({quiz, questions, first, last, email, code, attempt: used+1});
+};
+
+/* Quiz runtime */
+let runtime = null;
+function startQuiz({quiz, questions, first, last, email, code, attempt}){
+  hideAll(); quizPanel.classList.remove('hidden');
+  let idx = 0; const total = questions.length;
+  document.getElementById('qTotal').textContent = total;
+  const answers = [];
+  document.getElementById('attemptInfo').textContent = attempt;
+  function showQuestion(){
+    if(idx>=total){ finish(); return; }
+    const q = questions[idx];
+    document.getElementById('qIndex').textContent = (idx+1);
+    document.getElementById('questionText').textContent = q.question;
+    const opts = document.getElementById('options'); opts.innerHTML='';
+    q.props.forEach((p,i)=>{
+      const div = document.createElement('label'); div.className='opt';
+      const inp = document.createElement('input'); inp.type = (q.good.length>1)?'checkbox':'radio'; inp.name='opt'; inp.value=i;
+      div.appendChild(inp); const span = document.createElement('span'); span.textContent = p; div.appendChild(span);
+      opts.appendChild(div);
+    });
+    // timer
+    let t = quiz.timePerQ || 30;
+    updateTimer(t);
+    clearInterval(runtime); runtime = setInterval(()=>{ t--; updateTimer(t); if(t<=0){ clearInterval(runtime); recordAndNext(); } },1000);
+  }
+  function updateTimer(s){
+    const mm = String(Math.floor(s/60)).padStart(2,'0'); const ss = String(s%60).padStart(2,'0');
+    document.getElementById('timer').textContent = mm+':'+ss;
+  }
+  function recordAndNext(){
+    const q = questions[idx];
+    const selected = Array.from(document.querySelectorAll('#options input:checked')).map(i=>parseInt(i.value));
+    answers.push({question:q.question, selected, good:q.good});
+    idx++; showQuestion();
+  }
+  document.getElementById('nextBtn').onclick = ()=>{ clearInterval(runtime); recordAndNext(); };
+  showQuestion();
+
+  function finish(){
+    // compute score
+    let correct=0;
+    answers.forEach(a=>{
+      const sel = (a.selected||[]).sort().join(',');
+      const good = (a.good||[]).sort().join(',');
+      if(sel === good) correct++;
+    });
+    const percent = Math.round((correct/answers.length)*100);
+    const note20 = Math.ceil(((correct/answers.length)*20)*10)/10;
+    document.getElementById('scoreText').textContent = `Score: ${percent}% • Note: ${note20}/20`;
+    hideAll(); endPanel.classList.remove('hidden');
+    // save result
+    const res = loadResults();
+    res.push({quizCode:code, first, last, email, scorePercent:percent, score20:note20, date: new Date().toISOString()});
+    saveResults(res);
+    // increment attempts
+    const attempts = JSON.parse(localStorage.getItem(STORAGE.ATTEMPTS) || '{}');
+    const key = code + '::' + email.toLowerCase();
+    attempts[key] = (attempts[key]||0) + 1;
+    localStorage.setItem(STORAGE.ATTEMPTS, JSON.stringify(attempts));
+    renderResultsList();
+  }
+}
+
+/* Utilities */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* Back to home */
+document.getElementById('backHome').onclick = ()=>{ hideAll(); home.classList.remove('hidden'); };
+
+/* Prevent copy/paste and right click */
+document.addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('copy', e=>e.preventDefault());
+document.addEventListener('cut', e=>e.preventDefault());
+document.addEventListener('paste', e=>e.preventDefault());
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && (e.key==='c' || e.key==='x' || e.key==='v' || e.key==='u' || e.key==='s')) e.preventDefault();
+});
+
+/* On load */
+hideAll(); home.classList.remove('hidden'); renderQuizList(); renderResultsList();
+</script>
+</body>
+</html>
