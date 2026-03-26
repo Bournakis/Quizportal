@@ -1,398 +1,2561 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Quiz Prototype</title>
-<style>
-  :root{
-    --bg:#f6f7fb; --card:#fff; --text:#0b1220; --accent:#007aff;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{ --bg:#0b0b0f; --card:#0f1115; --text:#e6eef8; --accent:#0a84ff; }
-  }
-  *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
-  body{margin:0;background:linear-gradient(180deg,var(--bg),#fff);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
-  .app{width:100%;max-width:980px;}
-  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
-  h1{font-size:20px;margin:0;}
-  .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.08);}
-  .row{display:flex;gap:12px;flex-wrap:wrap;}
-  input,select,textarea,button{font-size:15px;padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:transparent;color:var(--text);}
-  button{cursor:pointer;background:var(--accent);color:white;border:none;}
-  .muted{color:gray;font-size:13px;}
-  .admin-panel, .take-panel, .quiz-panel{margin-top:12px;}
-  .question{font-weight:600;margin-bottom:8px;}
-  .options{display:flex;flex-direction:column;gap:8px;}
-  .opt{display:flex;align-items:center;gap:8px;padding:10px;border-radius:8px;border:1px solid #e6e9ef;}
-  .small{font-size:13px;padding:6px 8px;border-radius:6px;}
-  .flex-between{display:flex;justify-content:space-between;align-items:center;}
-  .hidden{display:none;}
-  @media (max-width:640px){ .row{flex-direction:column;} }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paris Geofencing</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root { --line-color: #e74c3c; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d0f1a;
+      color: #e2e8f0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #app { display: flex; height: 100vh; }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: 300px;
+      min-width: 300px;
+      background: #13162b;
+      border-right: 1px solid #232645;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 900;
+    }
+
+    .sidebar-header {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid #232645;
+      background: #0d0f1a;
+    }
+    .logo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .logo-dot { width: 8px; height: 8px; background: var(--line-color); border-radius: 50%; }
+    .logo-text { font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #6470a8; }
+    .app-title { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+    .header-row { display: flex; align-items: center; gap: 8px; }
+    .btn-undo {
+      background: none; border: none; cursor: pointer; color: #6470a8;
+      font-size: 16px; padding: 3px 7px; border-radius: 6px; transition: all .15s; line-height: 1;
+    }
+    .btn-undo:hover:not(:disabled) { color: #e2e8f0; background: #232645; }
+    .btn-undo:disabled { opacity: .22; cursor: default; }
+
+    /* ── STREET NAME BAR ── */
+    #street-name-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 14px 6px; min-height: 36px;
+    }
+    #street-name-display {
+      flex: 1; font-size: 14px; font-weight: 700; color: #e2e8f0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3;
+    }
+    #street-name-display.empty { color: #4a5280; font-style: italic; font-size: 12px; font-weight: 400; }
+    #street-name-edit-inp {
+      flex: 1; background: transparent; border: none; border-bottom: 1px solid #7c8fd8;
+      color: #e2e8f0; font-size: 14px; font-weight: 700; outline: none;
+      font-family: inherit; padding: 1px 0; caret-color: #7c8fd8;
+    }
+    .btn-pencil {
+      flex-shrink: 0; background: none; border: none; cursor: pointer; color: #6470a8;
+      font-size: 12px; padding: 3px 5px; border-radius: 4px; transition: all .15s; line-height: 1;
+    }
+    .btn-pencil:hover { color: #e2e8f0; background: #232645; }
+    .btn-pencil.editing { color: #7c8fd8; background: #1c2040; }
+
+    /* Street card */
+    .street-card {
+      margin: 14px 14px 0;
+      background: #1c2040;
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid #232645;
+    }
+    .street-badge {
+      display: inline-block;
+      font-size: 9px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
+      background: rgba(231,76,60,0.15); color: #e74c3c;
+      border: 1px solid rgba(231,76,60,0.3); border-radius: 4px;
+      padding: 2px 7px; margin-bottom: 7px;
+    }
+    .street-name { font-size: 19px; font-weight: 800; color: #fff; letter-spacing: -0.4px; margin-bottom: 3px; }
+    .street-meta { font-size: 11px; color: #6470a8; }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px; }
+    .stat-card { background: #1c2040; border-radius: 8px; padding: 10px 8px; border: 1px solid #232645; text-align: center; }
+    .stat-value { font-size: 16px; font-weight: 800; color: #7c8fd8; line-height: 1; margin-bottom: 4px; }
+    .stat-label { font-size: 9px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #6470a8; }
+
+    /* Section title */
+    .section-title {
+      font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+      color: #6470a8; padding: 0 14px; margin: 6px 0 8px;
+    }
+
+    /* Fichier chargé */
+    #current-file-label {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 14px 8px;
+      font-size: 11px; color: #6470a8;
+    }
+    #current-file-label .file-icon { flex-shrink: 0; opacity: 0.7; }
+    #current-file-label .file-name {
+      flex: 1; font-weight: 600; color: #a0aec0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: 'SF Mono', 'Fira Code', monospace; font-size: 10.5px;
+    }
+    #current-file-label.no-file .file-name { color: #4a5280; font-style: italic; font-family: inherit; font-size: 11px; font-weight: 400; }
+
+    /* Toggle */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; }
+    .toggle-label { font-size: 12px; color: #a0aec0; }
+    .toggle { position: relative; width: 34px; height: 18px; flex-shrink: 0; }
+    .toggle input { display: none; }
+    .toggle-slider { position: absolute; inset: 0; background: #232645; border-radius: 18px; cursor: pointer; transition: .2s; }
+    .toggle-slider::before { content: ''; position: absolute; width: 12px; height: 12px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; }
+    .toggle input:checked + .toggle-slider { background: var(--line-color); }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+    /* Slider row */
+    .slider-row {
+      padding: 4px 14px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-row.hidden { display: none; }
+    .slider-label { font-size: 11px; color: #6470a8; flex-shrink: 0; width: 68px; }
+    .slider-row input[type=range] {
+      flex: 1;
+      height: 4px;
+      -webkit-appearance: none;
+      background: #232645;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+    .slider-row input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--line-color);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.4);
+    }
+    .slider-val { font-size: 11px; font-weight: 700; color: #7c8fd8; min-width: 38px; text-align: right; }
+
+    /* Color picker */
+    .color-row {
+      padding: 4px 14px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .color-row-label { font-size: 11px; color: #6470a8; width: 100%; margin-bottom: 4px; }
+    .swatch {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+      flex-shrink: 0;
+    }
+    .swatch:hover { transform: scale(1.2); }
+    .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.3); }
+    input[type=color]#custom-color {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 2px solid #232645;
+      padding: 0;
+      cursor: pointer;
+      background: none;
+      outline: none;
+      overflow: hidden;
+    }
+    input[type=color]#custom-color::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type=color]#custom-color::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+    /* Buttons */
+    .btn {
+      display: block; width: calc(100% - 28px); margin: 0 14px 7px;
+      padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      cursor: pointer; border: none; transition: all .15s; letter-spacing: 0.2px;
+    }
+    .btn-red { background: #e74c3c; color: #fff; }
+    .btn-red:hover { background: #c0392b; }
+    .btn-dark { background: #1c2040; color: #e2e8f0; border: 1px solid #232645; }
+    .btn-dark:hover { background: #232645; }
+    .btn-ghost { background: transparent; color: #6470a8; border: 1px solid #232645; }
+    .btn-ghost:hover { color: #e2e8f0; background: #1c2040; }
+    .btn-green { background: #1e4d3a; color: #2ecc71; border: 1px solid #2a6b50; }
+    .btn-save  { background: #1a3050; color: #5dade2; border: 1px solid #2a5070; font-weight: 700; }
+    .btn-validate {
+      background: #27ae60; color: #fff; border: none;
+      font-weight: 800; font-size: 13px; letter-spacing: 0.3px;
+      transition: background .15s;
+    }
+    .btn-validate:hover { background: #2ecc71; }
+    .btn-validate.already { background: #1e4d3a; color: #2ecc71; border: 1px solid #2a6b50; cursor: default; }
+    .btn-colorize { background: #2c1f4a; color: #b794f4; border: 1px solid #553c9a; transition: background .15s; }
+    .btn-colorize:hover { background: #44337a; color: #d6bcfa; }
+    /* Compteur de progression */
+    #validation-counter {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 14px 3px; font-size: 11px; color: #6470a8;
+    }
+    #validation-counter .vc-label { }
+    #validation-counter .vc-count { font-weight: 800; color: #27ae60; }
+    #validation-counter .vc-total { color: #4a5280; }
+    /* Barre de progression */
+    #validation-bar-wrap {
+      margin: 0 14px 6px; height: 3px; background: #232645; border-radius: 2px; overflow: hidden;
+    }
+    #validation-bar { height: 100%; background: #27ae60; border-radius: 2px; transition: width .3s ease; width: 0%; }
+    /* Rue validée dans la liste → nom légèrement teinté vert */
+    .street-list-item.validated .street-list-name { color: #6fcf97; }
+    .street-list-item.validated .street-list-meta  { color: #3a7d5a; }
+    .btn-save:hover { background: #1e3d63; }
+    .btn-save:disabled { opacity: .5; cursor: default; }
+    .btn-reset { background: #2a1010; color: #e74c3c; border: 1px solid #7b2020; font-weight: 700; margin-top: 10px; }
+    .btn-reset:hover { background: #3d1515; border-color: #e74c3c; }
+    .btn-green:hover { background: #27ae60; color: #fff; }
+
+    /* Instruction card */
+    .instructions-card { margin: 0 14px 14px; background: #1c2040; border-radius: 10px; padding: 12px 14px; border: 1px solid #232645; }
+    .instructions-card h4 { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #7c8fd8; margin-bottom: 10px; }
+    .instr { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; font-size: 11px; color: #8892b0; line-height: 1.5; }
+    .instr-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+    .instr strong { color: #c5cef0; }
+
+    .spacer { flex: 1; }
+
+    /* Status bar */
+    #status-bar { margin: 0 14px 14px; padding: 9px 11px; background: #1c2040; border-radius: 8px; border: 1px solid #232645; font-size: 11px; color: #6470a8; display: flex; align-items: center; gap: 8px; }
+    #status-dot { width: 7px; height: 7px; border-radius: 50%; background: #f39c12; flex-shrink: 0; animation: blink 1.4s ease-in-out infinite; }
+    #status-dot.ready { background: #2ecc71; animation: none; }
+    #status-dot.error { background: #e74c3c; animation: none; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    /* ── MAP ── */
+    #map { flex: 1; position: relative; }
+
+    .leaflet-control-zoom a { background: #13162b !important; color: #e2e8f0 !important; border-color: #232645 !important; }
+    .leaflet-control-zoom a:hover { background: #1c2040 !important; }
+
+    /* Anchor handles — couleur définie en inline style par rue */
+    .anchor-handle {
+      border-radius: 50%;
+      cursor: grab !important;
+      transition: transform .1s, box-shadow .1s;
+      overflow: visible;
+    }
+    .anchor-handle:hover { transform: scale(1.55); }
+    .ah-inner {
+      width: 100%; height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 1px 5px rgba(0,0,0,.5);
+      box-sizing: border-box;
+      border-width: 2.5px;
+      border-style: solid;
+    }
+    .anchor-handle:hover .ah-inner { box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+
+    .handle-tooltip { background: #13162b !important; border: 1px solid #232645 !important; border-radius: 6px !important; color: #e2e8f0 !important; font-size: 11px !important; padding: 5px 8px !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }
+    .handle-tooltip::before { display: none !important; }
+
+    /* Loading overlay */
+    #loading { position: absolute; inset: 0; background: rgba(13,15,26,.75); display: flex; align-items: center; justify-content: center; z-index: 800; backdrop-filter: blur(6px); }
+    #loading.hidden { display: none; }
+    .loading-box { background: #13162b; border: 1px solid #232645; border-radius: 16px; padding: 36px 32px; text-align: center; width: 280px; }
+    .spinner { width: 38px; height: 38px; border: 3px solid #232645; border-top-color: var(--line-color); border-radius: 50%; animation: spin .75s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .loading-desc { font-size: 12px; color: #6470a8; line-height: 1.5; }
+
+    /* Context menu */
+    #ctx-menu { position: fixed; background: #13162b; border: 1px solid #2d3252; border-radius: 9px; padding: 5px; min-width: 215px; box-shadow: 0 8px 28px rgba(0,0,0,.6); z-index: 99999; font-size: 13px; }
+    #ctx-menu.hidden { display: none; }
+    .ctx-item { padding: 9px 13px; cursor: pointer; border-radius: 6px; color: #e2e8f0; display: flex; align-items: center; gap: 10px; }
+    .ctx-item:hover { background: #232645; }
+    .ctx-item.danger { color: #e74c3c; }
+    .ctx-item.danger:hover { background: rgba(231,76,60,.12); }
+    .ctx-sep { height: 1px; background: #232645; margin: 4px 0; }
+    .ctx-label { padding: 5px 13px 3px; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #6470a8; }
+    .ctx-info-name { font-size: 13px; font-weight: 700; color: #e2e8f0; margin-bottom: 6px; }
+    .ctx-info-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#8892b0; margin-bottom:3px; gap:12px; }
+    .ctx-info-row b { color:#c5cef0; font-weight:700; white-space:nowrap; }
+
+    /* ── ADD STREET SECTION ── */
+    .add-street-section { padding: 0 14px 8px; }
+    .search-wrapper { position: relative; margin-bottom: 7px; }
+    #street-input {
+      width: 100%; padding: 9px 11px; background: #1c2040; border: 1px solid #232645;
+      border-radius: 8px; color: #e2e8f0; font-size: 12px; outline: none;
+      font-family: inherit; transition: border-color .2s;
+    }
+    #street-input:focus { border-color: #7c8fd8; }
+    #street-input::placeholder { color: #4a5280; }
+    .suggestions {
+      position: absolute; top: 100%; left: 0; right: 0; background: #1c2040;
+      border: 1px solid #2d3252; border-radius: 8px; margin-top: 3px;
+      max-height: 180px; overflow-y: auto; z-index: 950; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .suggestions.hidden { display: none; }
+    .suggestion-item {
+      padding: 8px 12px; font-size: 12px; color: #a0aec0; cursor: pointer;
+      border-bottom: 1px solid #232645; transition: background .1s;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: #232645; color: #e2e8f0; }
+    .suggestion-item .match { color: #7c8fd8; font-weight: 700; }
+    .search-status { font-size: 11px; color: #f39c12; padding: 4px 0 2px; }
+    .search-status.hidden { display: none; }
+    .search-status.error { color: #e74c3c; }
+    .search-status.ok { color: #2ecc71; }
+
+    /* ── STREET SELECTOR DROPDOWN ── */
+    #street-selector-wrap { padding: 0 14px 8px; }
+    #street-selector {
+      width: 100%; background: #1c2040; border: 1px solid #232645; border-radius: 8px;
+      color: #e2e8f0; font-size: 12px; padding: 7px 10px; outline: none; cursor: pointer;
+      appearance: none; -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%236470a8' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+      padding-right: 28px;
+    }
+    #street-selector:hover { border-color: #3d4270; }
+    #street-selector option, #street-selector optgroup { background: #13162b; color: #e2e8f0; }
+    #street-selector optgroup { font-size: 11px; color: #6470a8; font-style: normal; }
+
+    /* ── STREET LIST ── */
+    #street-list-wrap { position: relative; }
+    #street-list-wrap::after {
+      content: ''; pointer-events: none;
+      position: absolute; bottom: 0; left: 0; right: 0; height: 28px;
+      background: linear-gradient(transparent, #13162b);
+      border-radius: 0 0 6px 6px;
+    }
+    #street-list {
+      padding: 0 14px 6px; overflow-y: scroll; max-height: 280px;
+      scrollbar-width: thin; scrollbar-color: #3d4270 transparent;
+    }
+    #street-list::-webkit-scrollbar { width: 4px; }
+    #street-list::-webkit-scrollbar-track { background: transparent; }
+    #street-list::-webkit-scrollbar-thumb { background: #3d4270; border-radius: 4px; }
+    #street-list::-webkit-scrollbar-thumb:hover { background: #5a6490; }
+    /* arrondissement grouping removed — liste alphabétique simple */
+
+    /* ── Géofencing preview ── */
+    .geofence-panel { margin-top: 4px; }
+    .geofence-stats { display:flex; gap:4px; margin: 4px 0 6px; flex-wrap:wrap; }
+    .gf-stat { flex:1; min-width:52px; background:#0f1535; border:1px solid #2a3060;
+               border-radius:6px; padding:4px 6px; text-align:center; }
+    .gf-stat-val { font-size:13px; font-weight:700; color:#5dade2; }
+    .gf-stat-lbl { font-size:9px; color:#6470a8; margin-top:1px; }
+    .btn-geofence { background:#0e2a1e; color:#2ecc71; border:1px solid #1a5c38; }
+    .btn-geofence:hover { background:#153d27; }
+    .btn-geofence.active { background:#1a5c38; color:#a8f0c6; }
+
+    .street-list-item {
+      display: flex; align-items: center; gap: 8px; padding: 9px 10px;
+      background: #1c2040; border: 1px solid #232645; border-radius: 8px;
+      margin-bottom: 5px; cursor: pointer; transition: all .15s;
+    }
+    .street-list-item:hover { border-color: #3d4270; }
+    .street-list-item.active { border-color: #7c8fd8; background: #232645; }
+    .street-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .street-list-name { flex: 1; font-size: 12px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .street-list-meta { font-size: 10px; color: #6470a8; flex-shrink: 0; }
+    .street-delete {
+      width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+      border-radius: 4px; background: transparent; border: none; color: #6470a8;
+      font-size: 12px; cursor: pointer; flex-shrink: 0; transition: all .15s;
+    }
+    .street-delete:hover { background: rgba(231,76,60,.15); color: #e74c3c; }
+    .street-list-empty { font-size: 11px; color: #4a5280; padding: 4px 0; font-style: italic; }
+    .street-list-item.loading .street-list-name { color: #6470a8; font-style: italic; }
+    .street-list-name { cursor: text; }
+    .street-rename-input {
+      background: transparent; border: none; border-bottom: 1px solid #7c8fd8;
+      color: #e2e8f0; font-size: 12px; font-weight: 600; width: 100%; outline: none;
+      padding: 0; font-family: inherit; caret-color: #7c8fd8;
+    }
+  </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <h1>Quiz Prototype</h1>
-    <div class="flex-between" style="gap:12px;">
-      <label class="muted">Lang</label>
-      <select id="langSwitch" class="small">
-        <option value="fr">FR</option>
-        <option value="en">EN</option>
+
+<div id="app">
+
+  <!-- ══ SIDEBAR ══ -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-row">
+        <div class="logo-dot"></div>
+        <div class="logo-text">Paris Geofencing</div>
+      </div>
+      <div class="header-row">
+        <div class="app-title" style="flex:1">Éditeur de ligne</div>
+        <button class="btn-undo" id="btn-undo" onclick="undo()" title="Annuler (Ctrl+Z)" disabled>↩</button>
+      </div>
+    </div>
+
+    <!-- Add street -->
+    <div class="section-title" style="margin-top:10px">Ajouter une rue</div>
+    <div class="add-street-section">
+      <div class="search-wrapper">
+        <input type="text" id="street-input" placeholder="Ex : Rue de Rivoli…" autocomplete="off"
+               oninput="onStreetInput(this.value)" onkeydown="if(event.key==='Enter')addStreet()">
+        <div id="street-suggestions" class="suggestions hidden"></div>
+      </div>
+      <button class="btn btn-green" onclick="addStreet()" id="btn-add-street">＋&nbsp; Rajouter une rue</button>
+      <div id="search-status" class="search-status hidden"></div>
+    </div>
+
+    <!-- Street selector dropdown + list -->
+    <div class="section-title" style="display:flex;align-items:center;justify-content:space-between">
+      <span>Rues</span>
+      <span id="validation-counter-inline" style="font-size:11px;font-weight:700;color:#27ae60"></span>
+    </div>
+    <div id="street-selector-wrap">
+      <select id="street-selector" onchange="selectStreetFromDropdown(this.value)" size="1">
+        <option value="">— Sélectionner une rue —</option>
       </select>
-      <button id="btnAdmin" class="small">Admin</button>
-      <button id="btnTake" class="small">Take Quiz</button>
-    </div>
-  </header>
-
-  <div id="main" class="card">
-    <div id="home">
-      <p class="muted">Prototype minimal pour créer et passer des quiz. Les données sont stockées localement.</p>
     </div>
 
-    <!-- Admin Login -->
-    <div id="adminLogin" class="hidden">
-      <h3>Admin Login</h3>
-      <div class="row">
-        <input id="adminUser" placeholder="Utilisateur" value="admin" />
-        <input id="adminPass" placeholder="Mot de passe" type="password" value="password123" />
-        <button id="loginBtn">Se connecter</button>
-      </div>
-      <p class="muted">Identifiants prototype : admin / password123</p>
+    <!-- Nom de la rue active + édition inline -->
+    <div id="street-name-bar">
+      <div id="street-name-display" class="empty">— aucune rue sélectionnée —</div>
+      <button class="btn-pencil" id="btn-pencil" onclick="toggleRenameBar()" title="Renommer la rue" style="display:none">✏</button>
     </div>
 
-    <!-- Admin Panel -->
-    <div id="adminPanel" class="hidden admin-panel">
-      <div class="flex-between">
-        <h3>Admin</h3>
-        <div>
-          <button id="logoutBtn" class="small">Logout</button>
-        </div>
-      </div>
-
-      <section class="card" style="margin-top:12px;">
-        <h4>Créer / Importer un quiz</h4>
-        <div class="row">
-          <input id="quizCode" placeholder="Code du quiz (unique)" />
-          <input id="timePerQ" type="number" placeholder="Temps par question (s)" value="30" />
-          <select id="orderMode"><option value="fixed">Ordre fixe</option><option value="random">Aléatoire</option></select>
-          <input id="maxAttempts" type="number" placeholder="Max essais" value="1" min="1" />
-        </div>
-        <div style="margin-top:8px;" class="row">
-          <label>Ouverture</label><input id="openAt" type="datetime-local" />
-          <label>Fermeture</label><input id="closeAt" type="datetime-local" />
-        </div>
-        <div style="margin-top:8px;">
-          <input id="csvFile" type="file" accept=".csv" />
-          <button id="importBtn">Importer CSV</button>
-          <button id="saveQuizBtn">Enregistrer quiz</button>
-        </div>
-      </section>
-
-      <section style="margin-top:12px;">
-        <h4>Quiz existants</h4>
-        <div id="quizList"></div>
-      </section>
-
-      <section style="margin-top:12px;">
-        <h4>Résultats</h4>
-        <div id="resultsList"></div>
-        <button id="exportAllBtn" class="small">Exporter tous résultats (CSV)</button>
-      </section>
-    </div>
-
-    <!-- Take Quiz -->
-    <div id="takePanel" class="hidden take-panel">
-      <h3>Participer</h3>
-      <div class="row">
-        <input id="pFirst" placeholder="Prénom" />
-        <input id="pLast" placeholder="Nom" />
-        <input id="pEmail" placeholder="Email scolaire" />
-        <input id="pCode" placeholder="Code du quiz" />
-        <button id="startBtn">Commencer</button>
-      </div>
-      <p id="takeMsg" class="muted"></p>
-    </div>
-
-    <!-- Quiz Panel -->
-    <div id="quizPanel" class="hidden quiz-panel">
-      <div class="flex-between">
-        <div>
-          <strong id="qIndex">Q1</strong> / <span id="qTotal">0</span>
-        </div>
-        <div>
-          <span id="timer" class="muted">00:00</span>
-        </div>
-      </div>
-      <div style="margin-top:12px;">
-        <div id="questionText" class="question"></div>
-        <div id="options" class="options"></div>
-      </div>
-      <div style="margin-top:12px;" class="flex-between">
-        <div class="muted">Tentative <span id="attemptInfo">1</span></div>
-        <div>
-          <button id="nextBtn" class="small">Suivant</button>
-        </div>
+    <div id="validation-bar-wrap"><div id="validation-bar"></div></div>
+    <div id="street-list-wrap">
+      <div id="street-list">
+        <div class="street-list-empty">Aucune rue ajoutée</div>
       </div>
     </div>
 
-    <!-- End Panel -->
-    <div id="endPanel" class="hidden">
-      <h3>Merci</h3>
-      <p id="scoreText"></p>
-      <button id="backHome" class="small">Retour</button>
+    <!-- Stats for active street -->
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value" id="stat-len">—</div><div class="stat-label">Longueur</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-handles">—</div><div class="stat-label">Poignées</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-seg">—</div><div class="stat-label">Segments</div></div>
+    </div>
+
+    <div class="section-title">Affichage</div>
+
+    <!-- Circles toggle -->
+    <div class="toggle-row">
+      <span class="toggle-label">Cercles de géofencing</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-geofence" onchange="toggleGeofencing(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <!-- Buffer toggle + slider -->
+    <div class="toggle-row">
+      <span class="toggle-label">Zone tampon géofencing</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-buffer" onchange="toggleBuffer(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="slider-row hidden" id="buf-slider-row">
+      <span class="slider-label">Largeur</span>
+      <input type="range" id="buf-width" min="1" max="200" value="12" step="1"
+             oninput="updateBufWidth(this.value)">
+      <span class="slider-val" id="buf-width-val">12 m</span>
+    </div>
+
+    <!-- Numbers toggle -->
+    <div class="toggle-row">
+      <span class="toggle-label">Numéros des poignées</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-nums" onchange="toggleNumbers(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <!-- Color picker -->
+    <div class="color-row">
+      <span class="color-row-label">Couleur de la ligne</span>
+      <button class="swatch active" style="background:#e74c3c" data-color="#e74c3c" onclick="setLineColor('#e74c3c',this)" title="Rouge"></button>
+      <button class="swatch" style="background:#3498db" data-color="#3498db" onclick="setLineColor('#3498db',this)" title="Bleu"></button>
+      <button class="swatch" style="background:#27ae60" data-color="#27ae60" onclick="setLineColor('#27ae60',this)" title="Vert"></button>
+      <button class="swatch" style="background:#f39c12" data-color="#f39c12" onclick="setLineColor('#f39c12',this)" title="Jaune"></button>
+      <button class="swatch" style="background:#9b59b6" data-color="#9b59b6" onclick="setLineColor('#9b59b6',this)" title="Violet"></button>
+      <button class="swatch" style="background:#1abc9c" data-color="#1abc9c" onclick="setLineColor('#1abc9c',this)" title="Turquoise"></button>
+      <input type="color" id="custom-color" value="#e74c3c" onchange="setLineColor(this.value,null)" title="Couleur personnalisée">
+    </div>
+
+
+    <div class="section-title geofence-panel">Géofencing — Prévisualisation</div>
+    <div class="geofence-stats">
+      <div class="gf-stat"><div class="gf-stat-val" id="gf-largeur">—</div><div class="gf-stat-lbl">Largeur</div></div>
+      <div class="gf-stat"><div class="gf-stat-val" id="gf-rayon">—</div><div class="gf-stat-lbl">Rayon</div></div>
+      <div class="gf-stat"><div class="gf-stat-val" id="gf-pas">—</div><div class="gf-stat-lbl">Pas</div></div>
+      <div class="gf-stat"><div class="gf-stat-val" id="gf-nb">—</div><div class="gf-stat-lbl">Cercles</div></div>
+    </div>
+
+    <div class="section-title" style="margin-top:4px">Actions</div>
+
+    <!-- Bouton validation -->
+    <button class="btn btn-validate" id="btn-validate" onclick="validateStreet()">✓&nbsp; Valider cette rue</button>
+    <!-- Bouton colorisation finale -->
+    <button class="btn btn-colorize" onclick="colorizeAll()" title="Attribue une couleur distincte à chaque rue (après validation complète)">🎨&nbsp; Coloriser toutes les rues</button>
+
+    <!-- Fichier actuellement chargé -->
+    <div id="current-file-label" class="no-file">
+      <span class="file-icon">📂</span>
+      <span class="file-name" id="current-file-name">Aucun fichier chargé</span>
+    </div>
+
+    <!-- Hidden file input for JSON import -->
+    <input type="file" id="json-file-input" accept=".json,.geojson" style="display:none" onchange="importJSON(event)">
+    <button class="btn btn-green" onclick="document.getElementById('json-file-input').click()">↑&nbsp; Importer un fichier JSON</button>
+    <button class="btn btn-red"  onclick="exportGeoJSON()">⬇&nbsp; Exporter GeoJSON</button>
+    <button class="btn btn-dark" onclick="resetLine()">↺&nbsp; Réinitialiser la ligne</button>
+    <button class="btn btn-ghost" onclick="fitStreet()">⛶&nbsp; Recentrer la vue</button>
+    <button class="btn btn-save" id="btn-manual-save" onclick="manualSave()">💾&nbsp; Sauvegarder</button>
+    <button class="btn btn-reset" onclick="resetAll()">🗑&nbsp; Tout réinitialiser</button>
+
+    <div class="section-title" style="margin-top:6px">Mode d'emploi</div>
+    <div class="instructions-card">
+      <h4>Édition interactive</h4>
+      <div class="instr"><span class="instr-icon">⊙</span><span><strong>Glisser</strong> une poignée pour la repositionner</span></div>
+      <div class="instr"><span class="instr-icon">✚</span><span><strong>Clic droit sur la ligne</strong> rouge → insérer une poignée</span></div>
+      <div class="instr"><span class="instr-icon">✕</span><span><strong>Clic droit sur une poignée</strong> → supprimer</span></div>
+      <div class="instr"><span class="instr-icon">●</span><span>Poignées <strong>dorées</strong> = extrémités de la rue</span></div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div id="status-bar">
+      <div id="status-dot"></div>
+      <span id="status-text">Initialisation…</span>
+    </div>
+  </div>
+
+  <!-- ══ MAP ══ -->
+  <div id="map">
+    <div id="loading">
+      <div class="loading-box">
+        <div class="spinner"></div>
+        <div class="loading-title">Chargement en cours…</div>
+        <div class="loading-desc" id="loading-desc">Récupération des données OpenStreetMap…</div>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- Context Menu -->
+<div id="ctx-menu" class="hidden">
+  <!-- Info block (visible on line right-click) -->
+  <div id="ctx-info" style="display:none;padding:8px 13px 6px;"></div>
+  <div class="ctx-sep" id="ctx-info-sep" style="display:none"></div>
+  <!-- Handle title (visible on marker right-click) -->
+  <div class="ctx-label" id="ctx-title">Poignée</div>
+  <!-- Actions -->
+  <div class="ctx-item" id="ctx-add"  onclick="ctxAdd()"><span>➕</span> Ajouter une poignée ici</div>
+  <div class="ctx-sep" id="ctx-sep-1"></div>
+  <div class="ctx-item danger" id="ctx-del" onclick="ctxDelete()"><span>🗑</span> Supprimer cette poignée</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="closeCtx()"><span style="color:#6470a8">✕</span> Fermer</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-/* ====== Prototype JS ====== */
-/* Storage keys */
-const STORAGE = { QUIZZES: 'proto_quizzes_v1', RESULTS: 'proto_results_v1', ATTEMPTS: 'proto_attempts_v1' };
+'use strict';
 
-/* Simple i18n */
-const T = {
-  fr: {
-    loginFail: 'Identifiants incorrects',
-    quizNotFound: 'Quiz introuvable ou fermé',
-    alreadyTried: 'Vous avez déjà atteint le nombre maximal d\'essais pour ce quiz',
-    saved: 'Quiz enregistré',
-    imported: 'CSV importé',
-    noFile: 'Aucun fichier sélectionné',
-    invalidCSV: 'CSV invalide'
-  },
-  en: {
-    loginFail: 'Invalid credentials',
-    quizNotFound: 'Quiz not found or closed',
-    alreadyTried: 'You have reached the maximum attempts for this quiz',
-    saved: 'Quiz saved',
-    imported: 'CSV imported',
-    noFile: 'No file selected',
-    invalidCSV: 'Invalid CSV'
+// ═══════════════════════════════════════════════════
+//  STATE — MULTI-STREET
+// ═══════════════════════════════════════════════════
+let map;
+let showBuf     = false;
+let showNums    = false;
+let bufferWidth = 12;
+let ctxState    = { mode: null, idx: -1, latlng: null };
+
+// Server base URL — fonctionne en file:// ET en http://
+const SERVER_BASE = (location.protocol === 'file:') ? 'http://localhost:7821' : '';
+
+// Multi-street storage
+const STREET_COLORS = ['#e74c3c','#3498db','#27ae60','#f39c12','#9b59b6','#1abc9c','#e67e22','#16a085'];
+let streets       = [];  // [{id, name, markers, polyline, hitPolyline, bufferLayer, origPts, color}]
+let activeStreetId = null;
+let streetIdCounter = 0;
+let undoStack     = [];   // snapshots pour Ctrl+Z
+let currentFileName = null; // nom du fichier JSON actuellement chargé
+let searchTimer   = null;  // debounce for autocomplete
+
+// Convenience: get active street object
+function getActive() { return streets.find(s => s.id === activeStreetId) || null; }
+
+// Compatibility shims (so existing functions still work)
+function getMarkers()    { const s=getActive(); return s ? s.markers : []; }
+function getPolyline()   { const s=getActive(); return s ? s.polyline : null; }
+function getHitPolyline(){ const s=getActive(); return s ? s.hitPolyline : null; }
+function getColor()      { const s=getActive(); return s ? s.color : '#e74c3c'; }
+
+// Legacy aliases used by existing code
+Object.defineProperty(window, 'markers',     { get(){ return getMarkers(); } });
+Object.defineProperty(window, 'polyline',    { get(){ return getPolyline(); }, set(v){ const s=getActive();if(s)s.polyline=v; } });
+Object.defineProperty(window, 'hitPolyline', { get(){ return getHitPolyline(); }, set(v){ const s=getActive();if(s)s.hitPolyline=v; } });
+Object.defineProperty(window, 'bufferLayer', { get(){ const s=getActive();return s?s.bufferLayer:null; }, set(v){ const s=getActive();if(s)s.bufferLayer=v; } });
+Object.defineProperty(window, 'origPts',     { get(){ const s=getActive();return s?s.origPts:null; }, set(v){ const s=getActive();if(s)s.origPts=v; } });
+Object.defineProperty(window, 'lineColor',   { get(){ return getColor(); }, set(v){ const s=getActive();if(s)s.color=v; } });
+
+// ═══════════════════════════════════════════════════
+//  MAP INIT
+// ═══════════════════════════════════════════════════
+// Vue par défaut : Hôtel de Ville de Paris, zoom 16
+const DEFAULT_CENTER = [48.8566, 2.3522];
+const DEFAULT_ZOOM   = 16;
+map = L.map('map', { zoomControl: false, center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://osm.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  subdomains: 'abcd', maxZoom: 20
+}).addTo(map);
+
+map.on('click', (e) => { closeCtx(); deselectAll(); });
+map.on('contextmenu', (e) => e.originalEvent.preventDefault());
+
+// ═══════════════════════════════════════════════════
+//  GEOMETRY HELPERS
+// ═══════════════════════════════════════════════════
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const φ1 = lat1*Math.PI/180, φ2 = lat2*Math.PI/180;
+  const Δφ = (lat2-lat1)*Math.PI/180, Δλ = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function pathLen(pts) {
+  let d = 0;
+  for (let i = 1; i < pts.length; i++)
+    d += haversine(pts[i-1].lat, pts[i-1].lon, pts[i].lat, pts[i].lon);
+  return d;
+}
+
+function ptSegDist(px, py, ax, ay, bx, by) {
+  const dx=bx-ax, dy=by-ay;
+  if (!dx && !dy) return Math.hypot(px-ax, py-ay);
+  const t = Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+
+// ═══════════════════════════════════════════════════
+//  OVERPASS → TRI PAR LONGITUDE → SIMPLIFICATION
+// ═══════════════════════════════════════════════════
+
+/**
+ * Collecte TOUS les points de toutes les ways,
+ * détecte l'axe principal (E-O ou N-S), trie et dédoublonne.
+ * `refStart`/`refEnd` optionnels : si absents, auto-détectés.
+ * Produit une ligne propre, sans zigzag.
+ */
+function cleanMerge(ways, refStart, refEnd) {
+  // 1) Collecter tous les points de géométrie
+  const all = [];
+  for (const w of ways) {
+    for (const n of w.geometry) all.push({lat:n.lat, lon:n.lon});
   }
-};
-let lang = localStorage.getItem('proto_lang') || 'fr';
-document.getElementById('langSwitch').value = lang;
-document.getElementById('langSwitch').addEventListener('change', e=>{ lang=e.target.value; localStorage.setItem('proto_lang',lang); });
+  if (all.length < 2) return all;
 
-/* UI refs */
-const adminLogin = document.getElementById('adminLogin');
-const adminPanel = document.getElementById('adminPanel');
-const takePanel = document.getElementById('takePanel');
-const quizPanel = document.getElementById('quizPanel');
-const endPanel = document.getElementById('endPanel');
-const home = document.getElementById('home');
+  // 2) Déterminer l'axe principal si pas de référence fournie
+  const lats = all.map(p=>p.lat), lons = all.map(p=>p.lon);
+  const latRange = Math.max(...lats) - Math.min(...lats);
+  const lonRange = Math.max(...lons) - Math.min(...lons);
+  // Facteur de correction: 1° de lon ≈ 0.65° de lat à Paris (cos 48.86°)
+  const isEW = (lonRange * 0.65) >= latRange;  // rue plutôt est-ouest ?
 
-document.getElementById('btnAdmin').onclick = ()=>{ hideAll(); adminLogin.classList.remove('hidden'); };
-document.getElementById('btnTake').onclick = ()=>{ hideAll(); takePanel.classList.remove('hidden'); };
+  if (!refStart || !refEnd) {
+    if (isEW) {
+      // Trier par lon → prendre extrêmes
+      all.sort((a,b) => a.lon - b.lon);
+    } else {
+      // Trier par lat → prendre extrêmes
+      all.sort((a,b) => a.lat - b.lat);
+    }
+    refStart = {lat: all[0].lat, lon: all[0].lon};
+    refEnd   = {lat: all[all.length-1].lat, lon: all[all.length-1].lon};
+  }
 
-/* Admin login (prototype: hardcoded) */
-document.getElementById('loginBtn').onclick = ()=>{
-  const u=document.getElementById('adminUser').value;
-  const p=document.getElementById('adminPass').value;
-  if(u==='admin' && p==='password123'){ hideAll(); adminPanel.classList.remove('hidden'); renderQuizList(); renderResultsList(); }
-  else alert(T[lang].loginFail);
-};
-document.getElementById('logoutBtn').onclick = ()=>{ hideAll(); home.classList.remove('hidden'); };
+  // 3) Projection sur l'axe principal pour le tri
+  const dx = refEnd.lon - refStart.lon;
+  const dy = refEnd.lat - refStart.lat;
+  const axisLen = Math.hypot(dx, dy);
+  function project(p) {
+    return ((p.lon - refStart.lon)*dx + (p.lat - refStart.lat)*dy) / (axisLen*axisLen);
+  }
+  // Perpendicular distance from reference line
+  function perpRef(p) {
+    const t = project(p);
+    const closestLat = refStart.lat + t * dy;
+    const closestLon = refStart.lon + t * dx;
+    return Math.hypot((p.lat - closestLat), (p.lon - closestLon) * 0.65);
+  }
 
-/* Helpers */
-function hideAll(){ [home,adminLogin,adminPanel,takePanel,quizPanel,endPanel].forEach(el=>el.classList.add('hidden')); }
-function loadQuizzes(){ return JSON.parse(localStorage.getItem(STORAGE.QUIZZES) || '[]'); }
-function saveQuizzes(qs){ localStorage.setItem(STORAGE.QUIZZES, JSON.stringify(qs)); }
-function loadResults(){ return JSON.parse(localStorage.getItem(STORAGE.RESULTS) || '[]'); }
-function saveResults(r){ localStorage.setItem(STORAGE.RESULTS, JSON.stringify(r)); }
+  all.sort((a,b) => project(a) - project(b));
 
-/* Import CSV */
-document.getElementById('importBtn').onclick = async ()=>{
-  const f = document.getElementById('csvFile').files[0];
-  if(!f){ alert(T[lang].noFile); return; }
-  const txt = await f.text();
-  const rows = txt.split(/\r?\n/).map(r=>r.trim()).filter(r=>r);
-  const header = rows.shift().split(',').map(h=>h.trim().toLowerCase());
-  if(!header.includes('question') || !header.includes('good')){ alert(T[lang].invalidCSV); return; }
-  const questions = rows.map(r=>{
-    const cols = r.split(',');
+  // 4) Dédoublonner par tranches le long de l'axe principal
+  const SLOT = 0.00015;
+  const slots = new Map();
+  for (const p of all) {
+    const k = Math.round(project(p) * axisLen / SLOT);
+    if (!slots.has(k)) slots.set(k, []);
+    slots.get(k).push(p);
+  }
+
+  function expectedPos(proj) {
     return {
-      question: cols[0]||'',
-      props: [cols[1]||'',cols[2]||'',cols[3]||'',cols[4]||''].filter(Boolean),
-      good: (cols[5]||'').split(/[;,]/).map(x=>parseInt(x)).filter(n=>!isNaN(n)).map(n=>n-1)
+      lat: refStart.lat + proj * dy,
+      lon: refStart.lon + proj * dx
     };
-  }).slice(0,200);
-  window._importedQuestions = questions;
-  alert(T[lang].imported + ' ('+questions.length+' questions)');
-};
+  }
 
-/* Save quiz */
-document.getElementById('saveQuizBtn').onclick = ()=>{
-  const code = document.getElementById('quizCode').value.trim();
-  if(!code){ alert('Code requis'); return; }
-  const qs = loadQuizzes();
-  const existing = qs.find(q=>q.code===code);
-  const quiz = {
-    code,
-    timePerQ: parseInt(document.getElementById('timePerQ').value)||30,
-    order: document.getElementById('orderMode').value,
-    maxAttempts: parseInt(document.getElementById('maxAttempts').value)||1,
-    openAt: document.getElementById('openAt').value || null,
-    closeAt: document.getElementById('closeAt').value || null,
-    questions: window._importedQuestions || []
+  const deduped = [];
+  const sortedKeys = [...slots.keys()].sort((a,b) => a - b);
+  for (const k of sortedKeys) {
+    const pts = slots.get(k);
+    // Filtrer les points trop éloignés de la ligne de référence (~90m)
+    const close = pts.filter(p => perpRef(p) < 0.0012);
+    if (!close.length) continue;
+    // Médiane sur les deux axes pour trouver le centre
+    close.sort((a,b) => a.lat - b.lat);
+    const medLat = close[Math.floor(close.length/2)].lat;
+    close.sort((a,b) => a.lon - b.lon);
+    const medLon = close[Math.floor(close.length/2)].lon;
+    deduped.push({lat: medLat, lon: medLon});
+  }
+
+  // 5) Lissage : moyenne glissante (2 passes)
+  let smoothed = deduped;
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [smoothed[0]];
+    for (let i = 1; i < smoothed.length - 1; i++) {
+      next.push({
+        lat: (smoothed[i-1].lat + smoothed[i].lat + smoothed[i+1].lat) / 3,
+        lon: (smoothed[i-1].lon + smoothed[i].lon + smoothed[i+1].lon) / 3
+      });
+    }
+    next.push(smoothed[smoothed.length - 1]);
+    smoothed = next;
+  }
+
+  return smoothed;
+}
+
+/**
+ * Simplification Douglas-Peucker sur un tableau de {lat, lon}.
+ * `epsilon` en degrés (~0.00007° ≈ 8 m).
+ */
+function douglasPeucker(pts, epsilon) {
+  if (pts.length <= 2) return pts;
+  let maxDist = 0, maxIdx = 0;
+  const A = pts[0], B = pts[pts.length - 1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = perpDist(pts[i], A, B);
+    if (d > maxDist) { maxDist = d; maxIdx = i; }
+  }
+  if (maxDist > epsilon) {
+    const left  = douglasPeucker(pts.slice(0, maxIdx + 1), epsilon);
+    const right = douglasPeucker(pts.slice(maxIdx), epsilon);
+    return left.slice(0, -1).concat(right);
+  }
+  return [A, B];
+}
+
+function perpDist(P, A, B) {
+  const dx = B.lon - A.lon, dy = B.lat - A.lat;
+  const lenSq = dx*dx + dy*dy;
+  if (!lenSq) return Math.hypot(P.lon - A.lon, P.lat - A.lat);
+  const t = Math.max(0, Math.min(1, ((P.lon-A.lon)*dx + (P.lat-A.lat)*dy) / lenSq));
+  return Math.hypot(P.lon - (A.lon + t*dx), P.lat - (A.lat + t*dy));
+}
+
+/**
+ * Resample: place un point tous les `interval` mètres le long de la polyligne.
+ */
+function resample(path, interval=100) {
+  if (path.length < 2) return [...path];
+  const out = [{...path[0]}];
+  let carry = 0;
+  for (let i = 1; i < path.length; i++) {
+    const segLen = haversine(path[i-1].lat, path[i-1].lon, path[i].lat, path[i].lon);
+    let pos = interval - carry;
+    while (pos <= segLen) {
+      const t = pos / segLen;
+      out.push({
+        lat: path[i-1].lat + t * (path[i].lat - path[i-1].lat),
+        lon: path[i-1].lon + t * (path[i].lon - path[i-1].lon)
+      });
+      pos += interval;
+    }
+    carry = segLen - (pos - interval);
+  }
+  const last = path[path.length-1], prev = out[out.length-1];
+  if (haversine(prev.lat, prev.lon, last.lat, last.lon) > 5) out.push({...last});
+  return out;
+}
+
+// ═══════════════════════════════════════════════════
+//  OVERPASS FETCH — GÉNÉRIQUE POUR TOUTE RUE
+// ═══════════════════════════════════════════════════
+const PARIS_AREA = 'area["name"="Paris"]["admin_level"="8"]["boundary"="administrative"]->.paris;'; // Paris intra-muros uniquement
+
+/**
+ * Détecte les tronçons disjoints dans une liste de points dédoublonnés.
+ * Un saut > 150m indique deux tronçons séparés.
+ * Renvoie un tableau de tableaux de points.
+ */
+function detectSegments(deduped) {
+  if (!deduped.length) return [];
+  const segs = [[deduped[0]]];
+  for (let i = 1; i < deduped.length; i++) {
+    const d = haversine(deduped[i-1].lat, deduped[i-1].lon, deduped[i].lat, deduped[i].lon);
+    if (d > 150) segs.push([]);  // gap → nouveau tronçon
+    segs[segs.length-1].push(deduped[i]);
+  }
+  return segs.filter(s => s.length >= 2);
+}
+
+/**
+ * Essaie de corriger le sens d'une rue via les numéros d'adresse OSM.
+ * Le n°1 (ou le plus petit numéro) doit être au début du tracé.
+ */
+async function fixDirectionByHousenumber(anchors, streetName) {
+  try {
+    const q = `[out:json][timeout:20];
+${PARIS_AREA}
+node["addr:street"="${streetName.replace(/"/g,'\\"')}"]["addr:housenumber"](area.paris);
+out;`;
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'data='+encodeURIComponent(q)
+    });
+    if (!r.ok) return anchors;
+    const data = await r.json();
+    const nodes = data.elements || [];
+    if (!nodes.length) return anchors;
+
+    // Trouver le nœud avec le plus petit numéro de rue
+    let minNum = 99999, minNode = null;
+    for (const n of nodes) {
+      const raw = n.tags?.['addr:housenumber'] || '';
+      const m = raw.match(/^(\d+)/);
+      if (m) {
+        const num = parseInt(m[1]);
+        if (num < minNum) { minNum = num; minNode = n; }
+      }
+    }
+    if (!minNode) return anchors;
+
+    const start = anchors[0], end = anchors[anchors.length-1];
+    const dStart = Math.hypot(minNode.lat - start.lat, minNode.lon - start.lon);
+    const dEnd   = Math.hypot(minNode.lat - end.lat,   minNode.lon - end.lon);
+
+    if (dEnd < dStart) {
+      console.log(`↩ ${streetName} : inversé (n°${minNum} était côté fin)`);
+      return [...anchors].reverse();
+    }
+    return anchors;
+  } catch(e) {
+    console.warn('fixDirection error:', e);
+    return anchors;
+  }
+}
+
+/**
+ * Charge la géométrie d'une rue depuis Overpass.
+ * Renvoie un objet { segments: [{name, anchors}, ...] }.
+ * Un seul segment dans 99% des cas ; deux si la rue est divisée.
+ */
+async function fetchStreetGeometry(streetName) {
+  // Requête 1 : ways "highway"
+  let query = `[out:json][timeout:60];
+${PARIS_AREA}
+(
+  way["name"="${streetName.replace(/"/g,'\\"')}"]["highway"](area.paris);
+);
+out geom;`;
+  let res = await fetch('https://overpass-api.de/api/interpreter', {
+    method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'data='+encodeURIComponent(query)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  let json = await res.json();
+  let allWays = json.elements.filter(e=>e.type==='way' && e.geometry?.length>=2);
+
+  // Fallback : promenades, footways, etc. sans "highway"
+  if (!allWays.length) {
+    const q2 = `[out:json][timeout:60];
+${PARIS_AREA}
+(
+  way["name"="${streetName.replace(/"/g,'\\"')}"]["highway"~"."](area.paris);
+  way["name"="${streetName.replace(/"/g,'\\"')}"]["leisure"~"."](area.paris);
+  way["name"="${streetName.replace(/"/g,'\\"')}"]["tourism"~"."](area.paris);
+  way["name"="${streetName.replace(/"/g,'\\"')}"]["waterway"~"."](area.paris);
+);
+out geom;`;
+    const r2 = await fetch('https://overpass-api.de/api/interpreter', {
+      method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'data='+encodeURIComponent(q2)
+    });
+    if (r2.ok) {
+      const j2 = await r2.json();
+      allWays = j2.elements.filter(e=>e.type==='way' && e.geometry?.length>=2);
+    }
+  }
+
+  if (!allWays.length) throw new Error(`Aucun segment OSM trouvé pour « ${streetName} »`);
+
+  // Merge + simplify
+  const cleaned   = cleanMerge(allWays);
+  const rawSegs   = detectSegments(cleaned);
+  if (!rawSegs.length) throw new Error(`Géométrie vide pour « ${streetName} »`);
+
+  // Build each segment
+  const isSplit = rawSegs.length > 1;
+  if (isSplit) {
+    console.log(`⚡ ${streetName} : ${rawSegs.length} tronçons détectés`);
+  }
+
+  const segments = [];
+  for (let i = 0; i < rawSegs.length; i++) {
+    const simplified = douglasPeucker(rawSegs[i], 0.00007);
+    let anchors = resample(simplified, 100);
+    // Correction du sens via numéros de maison
+    anchors = await fixDirectionByHousenumber(anchors, streetName);
+    await new Promise(r => setTimeout(r, 500)); // petit délai entre requêtes
+    const segName = isSplit ? `${streetName} ${i+1}` : streetName;
+    segments.push({ name: segName, anchors });
+  }
+
+  return segments;  // array de { name, anchors }
+}
+
+// ═══════════════════════════════════════════════════
+//  STREET NAME SEARCH (autocomplete + spell check)
+// ═══════════════════════════════════════════════════
+let lastSearchResults = [];
+
+/**
+ * Convertit une saisie libre en regex Overpass flexible.
+ * "Champs Elysees" → "Champs.*[EÉ]lys[eéè][eéè]s"  (matche "Champs-Élysées")
+ * "saint germain"  → "saint.*germain"
+ * "rivoli"         → "rivoli"
+ */
+function toFlexRegex(input) {
+  const words = input.trim().split(/[\s\-]+/).filter(Boolean);
+
+  // Pour chaque mot : escape regex + remplacer les voyelles par des classes
+  // qui acceptent les versions accentuées ET non accentuées
+  const accentMap = {
+    'a': '[aàâäáã]', 'e': '[eéèêë]', 'i': '[iîïí]',
+    'o': '[oôöóò]', 'u': '[uùûüú]', 'c': '[cç]',
+    'A': '[AÀÂÄÁà]', 'E': '[EÉÈÊË]', 'I': '[IÎÏÍ]',
+    'O': '[OÔÖÓÒ]', 'U': '[UÙÛÜÚ]', 'C': '[CÇ]',
+    // Accented → also match unaccented
+    'é': '[eéèêë]', 'è': '[eéèêë]', 'ê': '[eéèêë]', 'ë': '[eéèêë]',
+    'à': '[aàâäáã]', 'â': '[aàâäáã]', 'ä': '[aàâäáã]',
+    'î': '[iîïí]', 'ï': '[iîïí]',
+    'ô': '[oôöóò]', 'ö': '[oôöóò]',
+    'ù': '[uùûüú]', 'û': '[uùûüú]', 'ü': '[uùûüú]',
+    'ç': '[cç]',
+    'É': '[EÉÈÊË]', 'È': '[EÉÈÊË]', 'Ê': '[EÉÈÊË]',
+    'À': '[AÀÂÄÁà]', 'Â': '[AÀÂÄÁà]',
+    'Î': '[IÎÏÍ]', 'Ô': '[OÔÖÓÒ]', 'Ù': '[UÙÛÜÚ]', 'Û': '[UÙÛÜÚ]',
+    'Ç': '[CÇ]',
   };
-  if(existing){
-    Object.assign(existing, quiz);
-  } else qs.push(quiz);
-  saveQuizzes(qs);
-  alert(T[lang].saved);
-  renderQuizList();
-};
 
-/* Render quiz list */
-function renderQuizList(){
-  const list = document.getElementById('quizList'); list.innerHTML='';
-  const qs = loadQuizzes();
-  if(qs.length===0){ list.innerHTML='<p class="muted">Aucun quiz</p>'; return; }
-  qs.forEach(q=>{
-    const el = document.createElement('div'); el.className='card'; el.style.marginBottom='8px';
-    el.innerHTML = `<div class="flex-between"><strong>${q.code}</strong><div><button class="small" data-code="${q.code}" data-act="view">Voir</button> <button class="small" data-code="${q.code}" data-act="del">Suppr</button> <button class="small" data-code="${q.code}" data-act="dup">Dupliquer</button></div></div>
-      <div class="muted">Questions: ${q.questions.length} • Temps/q: ${q.timePerQ}s • Ordre: ${q.order}</div>`;
-    list.appendChild(el);
+  const escaped = words.map(word => {
+    let out = '';
+    for (const ch of word) {
+      if (accentMap[ch]) out += accentMap[ch];
+      else if (/[.*+?^${}()|[\]\\]/.test(ch)) out += '\\' + ch;
+      else out += ch;
+    }
+    return out;
   });
-  list.querySelectorAll('button').forEach(b=>{
-    b.onclick = (e)=>{
-      const code = e.target.dataset.code; const act = e.target.dataset.act;
-      if(act==='del'){ if(confirm('Supprimer?')){ let qs=loadQuizzes(); qs=qs.filter(x=>x.code!==code); saveQuizzes(qs); renderQuizList(); } }
-      if(act==='dup'){ let qs=loadQuizzes(); const src=qs.find(x=>x.code===code); if(src){ const copy=JSON.parse(JSON.stringify(src)); copy.code = src.code + '_copy'; qs.push(copy); saveQuizzes(qs); renderQuizList(); } }
-      if(act==='view'){ const qs=loadQuizzes(); const q=qs.find(x=>x.code===code); alert(JSON.stringify({code:q.code,questions:q.questions.length},null,2)); }
+
+  return escaped.join('.*');
+}
+
+async function searchStreetNames(input) {
+  if (input.length < 2) { hideSuggestions(); return; }
+
+  const regex = toFlexRegex(input);
+  const query = `[out:json][timeout:15];
+${PARIS_AREA}
+way["name"~"${regex}",i]["highway"](area.paris);
+out tags;`;
+
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'data='+encodeURIComponent(query)
+    });
+    if (!res.ok) return;
+    const json = await res.json();
+
+    const names = [...new Set(json.elements.map(e => e.tags?.name).filter(Boolean))];
+    const lower = input.toLowerCase();
+    names.sort((a,b) => {
+      // Priorité : nom exact > contient l'input > contient des mots
+      const al = a.toLowerCase(), bl = b.toLowerCase();
+      const aExact = al === lower ? 0 : al.includes(lower) ? 1 : 2;
+      const bExact = bl === lower ? 0 : bl.includes(lower) ? 1 : 2;
+      return aExact - bExact || a.localeCompare(b, 'fr');
+    });
+
+    lastSearchResults = names.slice(0, 8);
+    showSuggestions(lastSearchResults, input);
+  } catch(e) {
+    console.warn('Search failed:', e);
+  }
+}
+
+/**
+ * Recherche le nom officiel OSM pour un input utilisateur.
+ * Retourne le nom exact trouvé, ou null + suggestions.
+ */
+async function findOfficialName(input) {
+  // 1) D'abord essayer un match exact (rapide)
+  const exactQuery = `[out:json][timeout:15];
+${PARIS_AREA}
+way["name"="${input.replace(/"/g,'\\"')}"]["highway"](area.paris);
+out ids;`;
+  try {
+    const r1 = await fetch('https://overpass-api.de/api/interpreter', {
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'data='+encodeURIComponent(exactQuery)
+    });
+    if (r1.ok) {
+      const j1 = await r1.json();
+      if (j1.elements?.length) return { name: input, suggestions: [] };
+    }
+  } catch(e) { /* continue to fuzzy */ }
+
+  // 2) Recherche floue : espaces/tirets flexibles, insensible à la casse
+  const regex = toFlexRegex(input);
+  const fuzzyQuery = `[out:json][timeout:15];
+${PARIS_AREA}
+way["name"~"${regex}",i]["highway"](area.paris);
+out tags;`;
+
+  const r2 = await fetch('https://overpass-api.de/api/interpreter', {
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'data='+encodeURIComponent(fuzzyQuery)
+  });
+  if (!r2.ok) throw new Error(`Overpass HTTP ${r2.status}`);
+  const j2 = await r2.json();
+
+  const names = [...new Set(j2.elements.map(e => e.tags?.name).filter(Boolean))];
+  if (!names.length) return { name: null, suggestions: [] };
+
+  // Trier : match exact d'abord, puis contient l'input, puis alphabétique
+  const lower = input.toLowerCase().replace(/[-\s]/g, '');
+  names.sort((a,b) => {
+    const an = a.toLowerCase().replace(/[-\s]/g, '');
+    const bn = b.toLowerCase().replace(/[-\s]/g, '');
+    const aScore = an === lower ? 0 : an.includes(lower) ? 1 : 2;
+    const bScore = bn === lower ? 0 : bn.includes(lower) ? 1 : 2;
+    return aScore - bScore || a.localeCompare(b, 'fr');
+  });
+
+  return { name: names[0], suggestions: names.slice(0, 6) };
+}
+
+function onStreetInput(val) {
+  clearTimeout(searchTimer);
+  const trimmed = val.trim();
+  if (trimmed.length < 2) { hideSuggestions(); return; }
+  searchTimer = setTimeout(() => searchStreetNames(trimmed), 500);
+}
+
+function showSuggestions(names, input) {
+  const el = document.getElementById('street-suggestions');
+  if (!names.length) { hideSuggestions(); return; }
+
+  const re = new RegExp(`(${input.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  el.innerHTML = names.map(n =>
+    `<div class="suggestion-item" onclick="selectSuggestion('${n.replace(/'/g,"\\'")}')">${n.replace(re, '<span class="match">$1</span>')}</div>`
+  ).join('');
+  el.classList.remove('hidden');
+}
+
+function hideSuggestions() {
+  document.getElementById('street-suggestions').classList.add('hidden');
+}
+
+let selectedFromSuggestion = false;   // true = user picked from autocomplete → skip findOfficialName
+function selectSuggestion(name) {
+  document.getElementById('street-input').value = name;
+  selectedFromSuggestion = true;
+  hideSuggestions();
+}
+
+// ═══════════════════════════════════════════════════
+//  ADD / SELECT / REMOVE STREETS
+// ═══════════════════════════════════════════════════
+async function addStreet() {
+  const input = document.getElementById('street-input').value.trim();
+  if (!input) return;
+  hideSuggestions();
+  clearTimeout(searchTimer);  // annuler toute recherche autocomplete en cours
+
+  const statusEl = document.getElementById('search-status');
+  statusEl.className = 'search-status';
+  statusEl.textContent = 'Recherche en cours…';
+
+  try {
+    // ── ÉTAPE 1 : trouver le nom officiel OSM ──────────
+    let officialName;
+
+    if (selectedFromSuggestion) {
+      // L'utilisateur a sélectionné un nom depuis l'autocomplete →
+      // pas besoin de refaire une requête Overpass, on a déjà le nom exact
+      officialName = input;
+      selectedFromSuggestion = false;
+      // Petit délai pour laisser Overpass souffler après l'autocomplete
+      await new Promise(r => setTimeout(r, 1500));
+    } else {
+      const result = await findOfficialName(input);
+      officialName = result.name;
+      const suggestions = result.suggestions;
+
+      if (!officialName) {
+        statusEl.className = 'search-status error';
+        statusEl.textContent = `« ${input} » introuvable dans Paris.`;
+        return;
+      }
+
+      // Si le nom officiel est différent de l'input, informer l'utilisateur
+      if (officialName.toLowerCase() !== input.toLowerCase() && suggestions.length > 1) {
+        statusEl.className = 'search-status';
+        statusEl.textContent = `« ${input} » → trouvé : « ${officialName} ». Autres :`;
+        document.getElementById('street-input').value = officialName;
+        showSuggestions(suggestions, input);
+      }
+      // Délai entre findOfficialName et fetchStreetGeometry
+      await new Promise(r => setTimeout(r, 1000));
+    }
+
+    // Check si déjà ajoutée
+    if (streets.find(s => s.name.toLowerCase() === officialName.toLowerCase())) {
+      statusEl.className = 'search-status error';
+      statusEl.textContent = `⚠ « ${officialName} » est déjà ajoutée.`;
+      return;
+    }
+
+    // ── ÉTAPE 2 : charger la géométrie ──────────────────
+    // Placeholder "loading" pour feedback visuel immédiat
+    const placeholderId = ++streetIdCounter;
+    const placeholder = {
+      id: placeholderId, name: officialName, markers: [], polyline: null, hitPolyline: null,
+      bufferLayer: null, origPts: null, color: STREET_COLORS[streets.length % STREET_COLORS.length],
+      loading: true, arrondissement: null
     };
+    streets.push(placeholder);
+    activeStreetId = placeholderId;
+    renderStreetList();
+
+    document.getElementById('loading').classList.remove('hidden');
+    document.getElementById('loading-desc').textContent = `Récupération de « ${officialName} »…`;
+    statusEl.className = 'search-status';
+    statusEl.textContent = `Chargement de « ${officialName} »…`;
+
+    let segments;
+    try {
+      segments = await fetchStreetGeometry(officialName);
+    } catch(e) {
+      // Retry une fois après un délai (Overpass rate-limit ou timeout)
+      console.warn('First fetch failed, retrying in 5s…', e.message);
+      statusEl.textContent = `Serveur occupé — nouvelle tentative dans 5s…`;
+      await new Promise(r => setTimeout(r, 5000));
+      segments = await fetchStreetGeometry(officialName);
+    }
+
+    // Retirer le placeholder
+    placeholder.markers.forEach(m=>m.remove());
+    if (placeholder.polyline) placeholder.polyline.remove();
+    if (placeholder.hitPolyline) placeholder.hitPolyline.remove();
+    streets = streets.filter(s => s.id !== placeholderId);
+
+    // Créer une entrée par segment (1 dans 99% des cas, 2 si rue divisée)
+    const isSplit = segments.length > 1;
+    let lastId = null;
+    for (let si = 0; si < segments.length; si++) {
+      const { name: segName, anchors } = segments[si];
+      // Vérifier doublon pour chaque tronçon
+      if (streets.find(s => s.name.toLowerCase() === segName.toLowerCase())) {
+        statusEl.textContent = `⚠ « ${segName} » déjà ajouté.`;
+        continue;
+      }
+      const color = STREET_COLORS[streets.length % STREET_COLORS.length];
+      const id = ++streetIdCounter;
+      const s = {
+        id, name: segName, markers: [], polyline: null, hitPolyline: null,
+        bufferLayer: null, origPts: anchors.map(p=>({...p})), color, loading: false, arrondissement: null
+      };
+      streets.push(s);
+      activeStreetId = id;
+      lastId = id;
+      buildLineForStreet(s, anchors);
+
+      // Arrondissement async
+      const mid = anchors[Math.floor(anchors.length/2)];
+      fetchArrondissement(mid.lat, mid.lon).then(arr => {
+        s.arrondissement = arr;
+        renderStreetList();
+      });
+    }
+
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('street-input').value = '';
+    hideSuggestions();
+    statusEl.className = 'search-status ok';
+    const totalPts = segments.reduce((n, sg) => n + sg.anchors.length, 0);
+    const splitMsg = isSplit ? ` (${segments.length} tronçons)` : '';
+    statusEl.textContent = `✓ « ${officialName} » — ${totalPts} poignées${splitMsg}`;
+    setTimeout(() => { statusEl.className = 'search-status hidden'; }, 5000);
+
+    renderStreetList();
+    fitStreet();
+    updateStats();
+    setStatus(`${streets.length} rue(s) chargée(s)`, 'ready');
+    autoSave();
+
+  } catch(err) {
+    console.warn('addStreet failed:', err);
+    // Nettoyer les entrées loading échouées
+    streets.filter(s => s.loading).forEach(s => {
+      s.markers.forEach(m => m.remove());
+      if (s.polyline) s.polyline.remove();
+      if (s.hitPolyline) s.hitPolyline.remove();
+    });
+    streets = streets.filter(s => !s.loading);
+    activeStreetId = streets.length ? streets[streets.length-1].id : null;
+    renderStreetList();
+    document.getElementById('loading').classList.add('hidden');
+    statusEl.className = 'search-status error';
+    const msg = err.message.includes('504') || err.message.includes('429')
+      ? `⏳ Serveur surchargé — réessayez dans 30 secondes.`
+      : `✕ Impossible de charger « ${input} » : ${err.message}`;
+    statusEl.textContent = msg;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  UNDO — pile d'états (Ctrl+Z)
+// ═══════════════════════════════════════════════════
+const UNDO_MAX = 40;
+
+function pushUndoState() {
+  const snapshot = streets.map(s => ({
+    id: s.id, name: s.name, color: s.color, arrondissement: s.arrondissement,
+    origPts: s.origPts ? s.origPts.map(p => ({...p})) : null,
+    pts: s.markers.map(m => { const ll = m.getLatLng(); return {lat: ll.lat, lon: ll.lng}; })
+  }));
+  undoStack.push(snapshot);
+  if (undoStack.length > UNDO_MAX) undoStack.shift();
+  updateUndoBtn();
+}
+
+function updateUndoBtn() {
+  const btn = document.getElementById('btn-undo');
+  if (btn) btn.disabled = undoStack.length === 0;
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  const snapshot = undoStack.pop();
+  updateUndoBtn();
+
+  // Supprimer tous les layers actuels
+  streets.forEach(s => {
+    s.markers.forEach(m => m.remove());
+    if (s.polyline)    s.polyline.remove();
+    if (s.hitPolyline) s.hitPolyline.remove();
+    if (s.bufferLayer) s.bufferLayer.remove();
+  });
+  streets = [];
+
+  // Reconstruire depuis le snapshot
+  const prevActiveId = activeStreetId;
+  snapshot.forEach(snap => {
+    const s = {
+      id: snap.id, name: snap.name, color: snap.color, arrondissement: snap.arrondissement,
+      origPts: snap.origPts, markers: [], polyline: null, hitPolyline: null, bufferLayer: null, loading: false
+    };
+    streets.push(s);
+    buildLineForStreet(s, snap.pts);
+  });
+
+  // Restaurer la rue active
+  streetIdCounter = streets.length ? Math.max(...streets.map(s => s.id)) : 0;
+  const stillHere = streets.find(s => s.id === prevActiveId);
+  activeStreetId = stillHere ? prevActiveId : (streets.length ? streets[streets.length-1].id : null);
+
+  // Remettre les styles polylines
+  streets.forEach(s => {
+    if (!s.polyline) return;
+    if (s.id === activeStreetId) { s.polyline.setStyle({weight:6, opacity:1.0}); s.polyline.bringToFront(); }
+    else                          { s.polyline.setStyle({weight:3, opacity:0.6}); }
+  });
+
+  renderStreetList();
+  updateStats();
+  updateStreetNameBar();
+  if (showBuf) renderBuffer();
+  autoSave();
+  setStatus('↩ Action annulée', 'ready');
+}
+
+// ═══════════════════════════════════════════════════
+//  STREET NAME BAR — affichage + édition inline
+// ═══════════════════════════════════════════════════
+function updateStreetNameBar() {
+  const display = document.getElementById('street-name-display');
+  const pencil  = document.getElementById('btn-pencil');
+  if (!display || !pencil) return;
+
+  // Sortir du mode édition si actif
+  const inp = document.getElementById('street-name-edit-inp');
+  if (inp) { inp.remove(); display.style.display = ''; }
+  pencil.classList.remove('editing');
+
+  const s = getActive();
+  if (s) {
+    display.textContent = s.name;
+    display.classList.remove('empty');
+    pencil.style.display = '';
+  } else {
+    display.textContent = '— aucune rue sélectionnée —';
+    display.classList.add('empty');
+    pencil.style.display = 'none';
+  }
+}
+
+function toggleRenameBar() {
+  const s = getActive(); if (!s) return;
+  const display = document.getElementById('street-name-display');
+  const pencil  = document.getElementById('btn-pencil');
+  const bar     = document.getElementById('street-name-bar');
+
+  // Si déjà en mode édition → sauvegarder
+  const existing = document.getElementById('street-name-edit-inp');
+  if (existing) { applyRenameBar(existing.value); return; }
+
+  // Passer en mode édition
+  pencil.classList.add('editing');
+  display.style.display = 'none';
+
+  const inp = document.createElement('input');
+  inp.id = 'street-name-edit-inp';
+  inp.value = s.name;
+  inp.addEventListener('click',   e => e.stopPropagation());
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter')  { e.preventDefault(); applyRenameBar(e.target.value); }
+    if (e.key === 'Escape') { inp._cancel = true; updateStreetNameBar(); }
+  });
+  inp.addEventListener('blur', () => {
+    if (inp._cancel) return;
+    applyRenameBar(inp.value);
+  });
+  bar.insertBefore(inp, pencil);
+  inp.focus(); inp.select();
+}
+
+function applyRenameBar(newName) {
+  const s = getActive();
+  if (!s) { updateStreetNameBar(); return; }
+  const trimmed = newName.trim();
+  if (trimmed && trimmed !== s.name) {
+    pushUndoState();   // capture l'état AVANT le renommage
+    s.name = trimmed;
+    renderStreetList();
+    autoSave();
+  }
+  updateStreetNameBar();
+}
+
+// ═══════════════════════════════════════════════════
+//  RENAME — double-clic sur le nom dans la liste
+// ═══════════════════════════════════════════════════
+function startRename(id, e) {
+  e.stopPropagation();
+  const s = streets.find(st => st.id === id);
+  if (!s || s.loading) return;
+
+  // Sélectionner la rue si elle ne l'est pas déjà
+  if (activeStreetId !== id) selectStreet(id);
+
+  const el = document.querySelector(`#street-list [data-sid="${id}"] .street-list-name`);
+  if (!el || el.querySelector('input')) return; // déjà en cours d'édition
+
+  // Remplacer le texte par un input inline
+  el.innerHTML = '';
+  const inp = document.createElement('input');
+  inp.className = 'street-rename-input';
+  inp.value = s.name;
+
+  inp.addEventListener('click',   ev => ev.stopPropagation());
+  inp.addEventListener('keydown', ev => {
+    ev.stopPropagation();
+    if (ev.key === 'Enter')  { ev.preventDefault(); inp._confirmed = true; inp.blur(); }
+    if (ev.key === 'Escape') { inp._cancelled = true; inp.blur(); }
+  });
+  inp.addEventListener('blur', () => {
+    if (inp._cancelled) { renderStreetList(); return; }
+    const trimmed = inp.value.trim();
+    if (!trimmed) { renderStreetList(); return; }
+    pushUndoState();
+    s.name = trimmed;
+    renderStreetList();
+    updateStreetNameBar();
+    autoSave();
+  });
+
+  el.appendChild(inp);
+  inp.focus();
+  inp.select();
+}
+
+function deselectAll() {
+  activeStreetId = null;
+  streets.forEach(s => {
+    if (!s.polyline) return;
+    s.polyline.setStyle({ weight: 3, opacity: 0.6 });
+  });
+  renderStreetList();
+  updateStats();
+  updateStreetNameBar();
+  const sel = document.getElementById('street-selector');
+  if (sel) sel.value = '';
+}
+
+function selectStreet(id) {
+  activeStreetId = id;
+
+  // ── Mise à jour visuelle des tracés sur la carte ──
+  streets.forEach(s => {
+    if (!s.polyline) return;
+    if (s.id === id) {
+      // Rue sélectionnée : tracé mis en surbrillance
+      s.polyline.setStyle({ weight: 6, opacity: 1.0 });
+      s.polyline.bringToFront();
+    } else {
+      // Autres rues : légèrement atténuées
+      s.polyline.setStyle({ weight: 3, opacity: 0.6 });
+    }
+  });
+
+  renderStreetList();
+  updateStats();
+  updateStreetNameBar();
+  updateValidateBtn();
+
+  // Sync dropdown
+  const sel = document.getElementById('street-selector');
+  if (sel) sel.value = id;
+
+  // Update color picker to match active street
+  const s = getActive();
+  if (s) {
+    document.documentElement.style.setProperty('--line-color', s.color);
+    document.getElementById('custom-color').value = s.color;
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.color === s.color);
+    });
+  }
+}
+
+function removeStreet(id, ev) {
+  if (ev) ev.stopPropagation();
+  const s = streets.find(s => s.id === id);
+  if (!s) return;
+  pushUndoState();
+
+  // Remove from map
+  s.markers.forEach(m => m.remove());
+  if (s.polyline) s.polyline.remove();
+  if (s.hitPolyline) s.hitPolyline.remove();
+  if (s.bufferLayer) s.bufferLayer.remove();
+
+  streets = streets.filter(s => s.id !== id);
+  if (activeStreetId === id) {
+    activeStreetId = streets.length ? streets[streets.length-1].id : null;
+  }
+  renderStreetList();
+  updateStats();
+  setStatus(streets.length ? `${streets.length} rue(s)` : 'Aucune rue', streets.length ? 'ready' : 'loading');
+  autoSave();
+}
+
+// ── Arrondissement helpers ────────────────────────────────────────────
+/** Trie les arrondissements : 1er < 2e < ... < 20e < "?" */
+function arrSort(a, b) {
+  const parse = s => { const m=s.match(/^(\d+)/); return m?parseInt(m[1]):999; };
+  return parse(a) - parse(b);
+}
+
+/** Sélectionner depuis le dropdown */
+function selectStreetFromDropdown(val) {
+  if (!val) return;
+  selectStreet(parseInt(val));
+  // scroll list to that item
+  const el = document.querySelector(`#street-list [data-sid="${val}"]`);
+  if (el) el.scrollIntoView({block:'nearest'});
+}
+
+/** Obtenir l'arrondissement d'un point via Nominatim (async) */
+async function fetchArrondissement(lat, lon) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=14&accept-language=fr`);
+    const d = await r.json();
+    const district = d?.address?.city_district || d?.address?.suburb || '';
+    const m = district.match(/^(\d+\w*)\s+[Aa]rrondissement/);
+    return m ? m[1] : (district || '?');
+  } catch { return '?'; }
+}
+
+function renderStreetList() {
+  const listEl = document.getElementById('street-list');
+  const selEl  = document.getElementById('street-selector');
+
+  if (!streets.length) {
+    listEl.innerHTML = '<div class="street-list-empty">Aucune rue ajoutée</div>';
+    selEl.innerHTML  = '<option value="">— Sélectionner une rue —</option>';
+    return;
+  }
+
+  // ── Helper: display meta ──
+  const getMeta = s => {
+    if (s.loading) return 'chargement…';
+    const l = pathLen(s.markers.map(m=>{const ll=m.getLatLng();return{lat:ll.lat,lon:ll.lng};}));
+    return s.markers.length+'pts · '+(l>1000?(l/1000).toFixed(1)+'km':Math.round(l)+'m');
+  };
+
+  // ── Sort alphabetically ──
+  const sorted = [...streets].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+  // ── Compteur de validation ──
+  const nbValidated = streets.filter(s => s.color === COLOR_VALIDATED).length;
+  const nbTotal     = streets.length;
+  const pct         = nbTotal ? Math.round(nbValidated / nbTotal * 100) : 0;
+  const counterEl   = document.getElementById('validation-counter-inline');
+  if (counterEl) counterEl.textContent = nbTotal ? `${nbValidated} / ${nbTotal} ✓` : '';
+  const barEl = document.getElementById('validation-bar');
+  if (barEl) barEl.style.width = pct + '%';
+
+  // ── Render list ──
+  listEl.innerHTML = sorted.map(s => {
+    const active     = s.id === activeStreetId ? ' active' : '';
+    const loading    = s.loading ? ' loading' : '';
+    const validated  = s.color === COLOR_VALIDATED ? ' validated' : '';
+    const checkmark  = s.color === COLOR_VALIDATED ? ' ✓' : '';
+    return `<div class="street-list-item${active}${loading}${validated}" data-sid="${s.id}" onclick="selectStreet(${s.id})">
+      <div class="street-dot" style="background:${s.color}"></div>
+      <div class="street-list-name" title="Double-clic pour renommer" ondblclick="startRename(${s.id}, event)">${s.name}${checkmark}</div>
+      <div class="street-list-meta">${getMeta(s)}</div>
+      <button class="street-delete" onclick="removeStreet(${s.id},event)" title="Supprimer">✕</button>
+    </div>`;
+  }).join('');
+
+  // ── Render dropdown ──
+  const selectedId = activeStreetId;
+  let html = '<option value="">— Sélectionner une rue —</option>';
+  for (const s of sorted) {
+    const sel   = s.id === selectedId ? ' selected' : '';
+    const check = s.color === COLOR_VALIDATED ? ' ✓' : '';
+    html += `<option value="${s.id}"${sel}>${s.name}${check}</option>`;
+  }
+  selEl.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+//  LINE & MARKERS
+// ═══════════════════════════════════════════════════
+function makeIcon(isEndpoint, color) {
+  const col = color || getColor() || '#e74c3c';
+  const sz = isEndpoint ? 16 : 12;
+  const bg = isEndpoint ? col : '#fff';
+  return L.divIcon({
+    className: 'anchor-handle' + (isEndpoint ? ' endpoint' : ''),
+    iconSize: [sz, sz],
+    iconAnchor: [sz/2, sz/2],
+    html: `<div class="ah-inner" style="background:${bg};border-color:${col};"></div>`
   });
 }
 
-/* Results */
-function renderResultsList(){
-  const el = document.getElementById('resultsList'); el.innerHTML='';
-  const res = loadResults();
-  if(res.length===0){ el.innerHTML='<p class="muted">Aucun résultat</p>'; return; }
-  res.forEach(r=>{
-    const row = document.createElement('div'); row.className='card'; row.style.marginBottom='8px';
-    row.innerHTML = `<div><strong>${r.quizCode}</strong> • ${r.first} ${r.last} • ${r.email} • ${r.scorePercent}% • note ${r.score20}</div>`;
-    el.appendChild(row);
+function buildLine(pts) {
+  const s = getActive();
+  if (!s) return;
+  clearAll();
+  buildLineForStreet(s, pts);
+}
+
+function buildLineForStreet(s, pts) {
+  const lls = pts.map(p=>[p.lat,p.lon]);
+  const color = s.color;
+
+  // Remove existing layers for this street
+  s.markers.forEach(m => m.remove());
+  s.markers = [];
+  if (s.polyline) s.polyline.remove();
+  if (s.hitPolyline) s.hitPolyline.remove();
+  if (s.bufferLayer) { s.bufferLayer.remove(); s.bufferLayer = null; }
+
+  // Invisible wider polyline for easier right-click + left-click detection
+  s.hitPolyline = L.polyline(lls, { color:'transparent', weight:20, opacity:0, interactive:true }).addTo(map);
+  s.hitPolyline.on('contextmenu', onLineRightClick);
+  s.hitPolyline.on('click', (e) => {
+    L.DomEvent.stopPropagation(e);
+    selectStreet(s.id);
+    // Scroll le menu sur la rue sélectionnée
+    setTimeout(() => {
+      const el = document.querySelector(`#street-list [data-sid="${s.id}"]`);
+      if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 50);
+  });
+
+  // Visible line — style selon rue active ou non
+  const isActive = s.id === activeStreetId;
+  s.polyline = L.polyline(lls, {
+    color, weight: isActive ? 6 : 3, opacity: isActive ? 1.0 : 0.6,
+    smoothFactor: 0.5, interactive: false
+  }).addTo(map);
+
+  // Make this the active street so spawnMarker works
+  activeStreetId = s.id;
+  pts.forEach((p,i) => spawnMarker(p,i));
+  refreshEndpoints();
+}
+
+function spawnMarker(pt, idx) {
+  const s = getActive(); if (!s) return;
+  const m = L.marker([pt.lat, pt.lon], {
+    draggable:true, icon:makeIcon(false, s.color), zIndexOffset:200
+  });
+  m.bindTooltip('', {direction:'top', className:'handle-tooltip', opacity:1});
+  m._streetId = s.id;  // tag marker with its street
+
+  m.on('dragstart', () => pushUndoState());
+  m.on('drag', () => {
+    // Ensure this marker's street is active
+    if (activeStreetId !== m._streetId) selectStreet(m._streetId);
+    refreshPolyline();
+    if (showBuf) renderBuffer();
+    if (gfShowCircles) renderGeofencingCircles();
+    updateTooltip(m, s.markers.indexOf(m));
+  });
+  m.on('dragend', () => { updateStats(); renderStreetList(); autoSave(); });
+
+  m.on('click', e => {
+    L.DomEvent.stopPropagation(e);
+    if (activeStreetId !== m._streetId) selectStreet(m._streetId);
+  });
+
+  m.on('contextmenu', e => {
+    if (activeStreetId !== m._streetId) selectStreet(m._streetId);
+    L.DomEvent.stopPropagation(e);
+    openCtx(e.originalEvent, 'marker', s.markers.indexOf(m), null);
+  });
+
+  m.addTo(map);
+  s.markers.splice(idx, 0, m);
+  updateTooltip(m, idx);
+}
+
+function refreshPolyline() {
+  const s = getActive(); if (!s) return;
+  const lls = s.markers.map(m=>m.getLatLng());
+  if (s.polyline)    s.polyline.setLatLngs(lls);
+  if (s.hitPolyline) s.hitPolyline.setLatLngs(lls);
+}
+
+function refreshEndpoints() {
+  const s = getActive(); if (!s) return;
+  s.markers.forEach((m,i) => m.setIcon(makeIcon(i===0 || i===s.markers.length-1, s.color)));
+  s.markers.forEach((m,i) => updateTooltip(m,i));
+}
+
+function updateTooltip(m, i) {
+  const s = getActive(); if (!s) return;
+  const ll  = m.getLatLng();
+  const ep  = (i===0 || i===s.markers.length-1);
+  const lbl = ep ? (i===0?'● Début':'● Fin') : `Poignée #${i+1}`;
+  const geo = showNums ? `<br><span style="color:#6470a8">${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}</span>` : '';
+  m.setTooltipContent(`<b>${lbl}</b>${geo}`);
+}
+
+function clearAll() {
+  const s = getActive(); if (!s) return;
+  if (s.hitPolyline) { s.hitPolyline.remove(); s.hitPolyline=null; }
+  if (s.polyline)    { s.polyline.remove();    s.polyline=null; }
+  if (s.bufferLayer) { s.bufferLayer.remove(); s.bufferLayer=null; }
+  s.markers.forEach(m=>m.remove()); s.markers=[];
+}
+
+// ═══════════════════════════════════════════════════
+//  BUFFER
+// ═══════════════════════════════════════════════════
+function toggleBuffer(on) {
+  showBuf = on;
+  document.getElementById('buf-slider-row').classList.toggle('hidden', !on);
+  if (on) renderBuffer(); else if (bufferLayer) { bufferLayer.remove(); bufferLayer=null; }
+}
+
+function updateBufWidth(val) {
+  bufferWidth = parseInt(val);
+  document.getElementById('buf-width-val').textContent = val+' m';
+  if (showBuf) renderBuffer();
+}
+
+function renderBuffer() {
+  // Render buffer for ALL streets if showBuf is on
+  streets.forEach(s => {
+    if (s.bufferLayer) { s.bufferLayer.remove(); s.bufferLayer = null; }
+    if (!showBuf || s.markers.length < 2) return;
+    const lls  = s.markers.map(m=>m.getLatLng());
+    const polys = [];
+    for (let i=0; i<lls.length-1; i++) {
+      const a=lls[i], b=lls[i+1];
+      const latR = bufferWidth/111320;
+      const lngR = bufferWidth/(111320*Math.cos(a.lat*Math.PI/180));
+      const dx=b.lng-a.lng, dy=b.lat-a.lat, len=Math.hypot(dx,dy);
+      if (!len) continue;
+      const nx=(-dy/len)*lngR, ny=(dx/len)*latR;
+      polys.push([[
+        [a.lng+nx,a.lat+ny],[b.lng+nx,b.lat+ny],
+        [b.lng-nx,b.lat-ny],[a.lng-nx,a.lat-ny],
+        [a.lng+nx,a.lat+ny]
+      ]]);
+    }
+    s.bufferLayer = L.geoJSON({
+      type:'FeatureCollection',
+      features:polys.map(c=>({type:'Feature',geometry:{type:'Polygon',coordinates:c}}))
+    }, { style:{color:s.color,weight:0,fillColor:s.color,fillOpacity:0.15} }).addTo(map);
+    s.bufferLayer.bringToBack();
+    if (s.polyline) s.polyline.bringToFront();
   });
 }
 
-/* Export results CSV */
-document.getElementById('exportAllBtn').onclick = ()=>{
-  const res = loadResults();
-  if(res.length===0){ alert('Aucun résultat'); return; }
-  const header = ['quizCode','first','last','email','scorePercent','score20','date'];
-  const rows = res.map(r=>header.map(h=>JSON.stringify(r[h]||'')).join(','));
-  const csv = [header.join(','), ...rows].join('\n');
-  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download='results.csv'; a.click(); URL.revokeObjectURL(url);
-};
+// ═══════════════════════════════════════════════════
+//  COLOUR
+// ═══════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
+//  VALIDATION — passe la rue active en vert
+// ═══════════════════════════════════════════════════
+const COLOR_VALIDATED = '#27ae60';
+const COLOR_TODO      = '#e74c3c';
 
-/* Take quiz */
-document.getElementById('startBtn').onclick = ()=>{
-  const first = document.getElementById('pFirst').value.trim();
-  const last = document.getElementById('pLast').value.trim();
-  const email = document.getElementById('pEmail').value.trim();
-  const code = document.getElementById('pCode').value.trim();
-  if(!first||!last||!email||!code){ document.getElementById('takeMsg').textContent='Tous les champs requis'; return; }
-  const qs = loadQuizzes(); const quiz = qs.find(q=>q.code===code);
-  if(!quiz){ document.getElementById('takeMsg').textContent = T[lang].quizNotFound; return; }
-  const now = new Date();
-  if(quiz.openAt && new Date(quiz.openAt) > now) { document.getElementById('takeMsg').textContent='Quiz pas encore ouvert'; return; }
-  if(quiz.closeAt && new Date(quiz.closeAt) < now) { document.getElementById('takeMsg').textContent='Quiz fermé'; return; }
-  const attempts = JSON.parse(localStorage.getItem(STORAGE.ATTEMPTS) || '{}');
-  const key = code + '::' + email.toLowerCase();
-  const used = attempts[key] || 0;
-  if(used >= (quiz.maxAttempts||1)){ document.getElementById('takeMsg').textContent = T[lang].alreadyTried; return; }
-  // prepare questions
-  let questions = JSON.parse(JSON.stringify(quiz.questions));
-  if(quiz.order==='random'){ questions = shuffle(questions); }
-  startQuiz({quiz, questions, first, last, email, code, attempt: used+1});
-};
+function validateStreet() {
+  const s = getActive();
+  if (!s) return;
+  const already = s.color === COLOR_VALIDATED;
+  // Toggle : si déjà verte → repasse en rouge (désvalider)
+  const newColor = already ? COLOR_TODO : COLOR_VALIDATED;
+  setLineColor(newColor, null);
+  updateValidateBtn();
+}
 
-/* Quiz runtime */
-let runtime = null;
-function startQuiz({quiz, questions, first, last, email, code, attempt}){
-  hideAll(); quizPanel.classList.remove('hidden');
-  let idx = 0; const total = questions.length;
-  document.getElementById('qTotal').textContent = total;
-  const answers = [];
-  document.getElementById('attemptInfo').textContent = attempt;
-  function showQuestion(){
-    if(idx>=total){ finish(); return; }
-    const q = questions[idx];
-    document.getElementById('qIndex').textContent = (idx+1);
-    document.getElementById('questionText').textContent = q.question;
-    const opts = document.getElementById('options'); opts.innerHTML='';
-    q.props.forEach((p,i)=>{
-      const div = document.createElement('label'); div.className='opt';
-      const inp = document.createElement('input'); inp.type = (q.good.length>1)?'checkbox':'radio'; inp.name='opt'; inp.value=i;
-      div.appendChild(inp); const span = document.createElement('span'); span.textContent = p; div.appendChild(span);
-      opts.appendChild(div);
-    });
-    // timer
-    let t = quiz.timePerQ || 30;
-    updateTimer(t);
-    clearInterval(runtime); runtime = setInterval(()=>{ t--; updateTimer(t); if(t<=0){ clearInterval(runtime); recordAndNext(); } },1000);
-  }
-  function updateTimer(s){
-    const mm = String(Math.floor(s/60)).padStart(2,'0'); const ss = String(s%60).padStart(2,'0');
-    document.getElementById('timer').textContent = mm+':'+ss;
-  }
-  function recordAndNext(){
-    const q = questions[idx];
-    const selected = Array.from(document.querySelectorAll('#options input:checked')).map(i=>parseInt(i.value));
-    answers.push({question:q.question, selected, good:q.good});
-    idx++; showQuestion();
-  }
-  document.getElementById('nextBtn').onclick = ()=>{ clearInterval(runtime); recordAndNext(); };
-  showQuestion();
-
-  function finish(){
-    // compute score
-    let correct=0;
-    answers.forEach(a=>{
-      const sel = (a.selected||[]).sort().join(',');
-      const good = (a.good||[]).sort().join(',');
-      if(sel === good) correct++;
-    });
-    const percent = Math.round((correct/answers.length)*100);
-    const note20 = Math.ceil(((correct/answers.length)*20)*10)/10;
-    document.getElementById('scoreText').textContent = `Score: ${percent}% • Note: ${note20}/20`;
-    hideAll(); endPanel.classList.remove('hidden');
-    // save result
-    const res = loadResults();
-    res.push({quizCode:code, first, last, email, scorePercent:percent, score20:note20, date: new Date().toISOString()});
-    saveResults(res);
-    // increment attempts
-    const attempts = JSON.parse(localStorage.getItem(STORAGE.ATTEMPTS) || '{}');
-    const key = code + '::' + email.toLowerCase();
-    attempts[key] = (attempts[key]||0) + 1;
-    localStorage.setItem(STORAGE.ATTEMPTS, JSON.stringify(attempts));
-    renderResultsList();
+function updateValidateBtn() {
+  const s = getActive();
+  const btn = document.getElementById('btn-validate');
+  if (!btn) return;
+  if (!s) { btn.textContent = '✓ Valider cette rue'; btn.className = 'btn btn-validate'; return; }
+  if (s.color === COLOR_VALIDATED) {
+    btn.textContent = '↩ Dé-valider cette rue';
+    btn.className   = 'btn btn-validate already';
+  } else {
+    btn.textContent = '✓ Valider cette rue';
+    btn.className   = 'btn btn-validate';
   }
 }
 
-/* Utilities */
-function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+// ═══════════════════════════════════════════════════
+//  COLORISATION FINALE — palette variée après validation
+// ═══════════════════════════════════════════════════
+function colorizeAll() {
+  if (!streets.length) return;
+  // Tri alphabétique pour une attribution cohérente
+  const sorted = [...streets].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  sorted.forEach((s, i) => {
+    const color = STREET_COLORS[i % STREET_COLORS.length];
+    s.color = color;
+    if (s.polyline) {
+      const isActive = s.id === activeStreetId;
+      s.polyline.setStyle({ color, weight: isActive ? 6 : 3, opacity: isActive ? 1.0 : 0.6 });
+    }
+    s.markers.forEach((m, mi) => m.setIcon(makeIcon(mi === 0 || mi === s.markers.length - 1, color)));
+  });
+  // Sync le CSS et le color picker avec la rue active
+  const active = getActive();
+  if (active) {
+    document.documentElement.style.setProperty('--line-color', active.color);
+    document.getElementById('custom-color').value = active.color;
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.color === active.color);
+    });
+  }
+  renderStreetList();
+  autoSave();
+}
 
-/* Back to home */
-document.getElementById('backHome').onclick = ()=>{ hideAll(); home.classList.remove('hidden'); };
+function setLineColor(color, btn) {
+  const s = getActive();
+  if (s) {
+    s.color = color;
+    // Conserver le weight de surbrillance actif
+    if (s.polyline) s.polyline.setStyle({ color, weight: 6, opacity: 1.0 });
+    // Rafraîchir toutes les icônes de cette rue avec la nouvelle couleur
+    s.markers.forEach((m, i) => m.setIcon(makeIcon(i===0 || i===s.markers.length-1, color)));
+  }
+  document.documentElement.style.setProperty('--line-color', color);
+  document.getElementById('custom-color').value = color;
+  if (showBuf) renderBuffer();
+  document.querySelectorAll('.swatch').forEach(sw=>sw.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderStreetList();
+}
 
-/* Prevent copy/paste and right click */
-document.addEventListener('contextmenu', e=>e.preventDefault());
-document.addEventListener('copy', e=>e.preventDefault());
-document.addEventListener('cut', e=>e.preventDefault());
-document.addEventListener('paste', e=>e.preventDefault());
-document.addEventListener('keydown', e=>{
-  if((e.ctrlKey||e.metaKey) && (e.key==='c' || e.key==='x' || e.key==='v' || e.key==='u' || e.key==='s')) e.preventDefault();
+// ═══════════════════════════════════════════════════
+//  JSON IMPORT
+// ═══════════════════════════════════════════════════
+function updateCurrentFileLabel(name) {
+  const wrap = document.getElementById('current-file-label');
+  const span = document.getElementById('current-file-name');
+  if (name) {
+    currentFileName = name;
+    span.textContent = name;
+    wrap.classList.remove('no-file');
+  } else {
+    currentFileName = null;
+    span.textContent = 'Aucun fichier chargé';
+    wrap.classList.add('no-file');
+  }
+}
+
+function importJSON(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  updateCurrentFileLabel(file.name);
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      let featuresToImport = [];
+
+      // Normalize: extract coords from LineString, Polygon, or MultiPolygon (largest part)
+      const normRing = (ring) => {
+        const last = ring[ring.length-1], first = ring[0];
+        return (last[0]===first[0] && last[1]===first[1]) ? ring.slice(0,-1) : ring;
+      };
+      const extractCoords = (geom) => {
+        if (!geom) return null;
+        if (geom.type === 'LineString') return geom.coordinates;
+        if (geom.type === 'Polygon') return normRing(geom.coordinates[0]);
+        return null;  // MultiPolygon handled below via extractAllParts
+      };
+      // Returns array of {coords, partIdx} for MultiPolygon, or single [{coords}] for others
+      const extractAllParts = (geom) => {
+        if (!geom) return [];
+        if (geom.type === 'LineString') return [{ coords: geom.coordinates }];
+        if (geom.type === 'Polygon') return [{ coords: normRing(geom.coordinates[0]) }];
+        if (geom.type === 'MultiPolygon') {
+          return geom.coordinates.map((part, i) => ({ coords: normRing(part[0]), partIdx: i }));
+        }
+        return [];
+      };
+
+      // Helper: push feature(s) from a GeoJSON feature object
+      const pushFeature = (f, defaultName) => {
+        const name = f.properties?.name || defaultName;
+        const color = f.properties?.line_color || f.properties?.color || null;
+        const arrondissement = f.properties?.arrondissement || null;
+        const parts = extractAllParts(f.geometry);
+        if (!parts.length) return;
+        if (parts.length === 1) {
+          featuresToImport.push({ name, coords: parts[0].coords, color, arrondissement,
+          largeur_m: f?.properties?.largeur_m||null, rayon_m: f?.properties?.rayon_m||null, pas_m: f?.properties?.pas_m||null });
+        } else {
+          // MultiPolygon → one entry per part, named "Rue X (1/9)" etc.
+          parts.forEach((pt, i) => {
+            featuresToImport.push({
+              name: `${name} (${i+1}/${parts.length})`,
+              coords: pt.coords, color, arrondissement
+            });
+          });
+        }
+      };
+
+      // GeoJSON Feature
+      if (data.type==='Feature') {
+        pushFeature(data, file.name.replace(/\.geo?json$/,''));
+      }
+      // Format personnalisé circles_all_streets.json : { streets: [{nom_rue, centres:[{lat,lng}]}] }
+      // Ce check passe AVANT FeatureCollection car le fichier a type:"FeatureCollection" ET streets[]
+      else if (Array.isArray(data.streets)) {
+        for (const s of data.streets) {
+          if (!Array.isArray(s.centres) || s.centres.length < 2) continue;
+          featuresToImport.push({
+            name:      s.nom_rue || 'Rue',
+            rawPts:    s.centres.map(c => ({lat: c.lat, lon: c.lng})),
+            color:     '#2ecc71',
+            arrondissement: s.arrondissement || null,
+            largeur_m: s.largeur_m || null,
+            rayon_m:   s.rayon_geofence_m || null,
+            pas_m:     s.pas_m || null,
+          });
+        }
+      }
+      // GeoJSON FeatureCollection standard
+      else if (data.type==='FeatureCollection') {
+        for (const f of (data.features||[])) pushFeature(f, 'Voie importée');
+      }
+      // Raw array or coordinates
+      else {
+        let pts = null;
+        if (Array.isArray(data)) pts = data.map(p=>({lat:parseFloat(p.lat), lon:parseFloat(p.lon??p.lng)}));
+        else if (Array.isArray(data?.coordinates)) pts = data.coordinates.map(([lng,lat])=>({lat,lon:lng}));
+        if (pts) featuresToImport.push({ name: file.name.replace(/\.geo?json$/,''), rawPts: pts });
+      }
+
+      if (!featuresToImport.length) throw new Error('Format non reconnu ou données insuffisantes');
+
+      let imported = 0;
+      const streetsNeedingArr = [];
+      for (const feat of featuresToImport) {
+        let pts = feat.rawPts || feat.coords.map(([lng,lat])=>({lat,lon:lng}));
+        pts = pts.filter(p=>isFinite(p.lat)&&isFinite(p.lon));
+        if (pts.length < 2) continue;
+
+        const color = feat.color || STREET_COLORS[streets.length % STREET_COLORS.length];
+        const arrondissement = feat.arrondissement || null;
+        const id = ++streetIdCounter;
+        const s = { id, name: feat.name, markers: [], polyline: null, hitPolyline: null,
+                    bufferLayer: null, origPts: pts.map(p=>({...p})), color, loading: false, arrondissement,
+                    largeur_m: feat.largeur_m || null, rayon_m: feat.rayon_m || null, pas_m: feat.pas_m || null };
+        streets.push(s);
+        activeStreetId = id;
+        buildLineForStreet(s, pts);
+        if (!arrondissement) streetsNeedingArr.push(s);
+        imported++;
+      }
+
+      // Récupérer l'arrondissement via Nominatim pour les rues qui n'en ont pas
+      streetsNeedingArr.forEach((s, i) => {
+        setTimeout(() => {
+          const mid = s.markers[Math.floor(s.markers.length/2)];
+          if (!mid) return;
+          const ll = mid.getLatLng();
+          fetchArrondissement(ll.lat, ll.lng).then(arr => {
+            s.arrondissement = arr;
+            renderStreetList();
+          });
+        }, i * 1200);
+      });
+
+      undoStack = [];  // import = nouvelle base, on repart à zéro
+      updateUndoBtn();
+      renderStreetList(); fitStreet(); updateStats(); updateStreetNameBar();
+      setStatus(`✓ Importé : ${imported} rue(s) — sauvegarde en cours…`, 'ready');
+
+      // Sauvegarder immédiatement sur le serveur → devient le nouveau "latest"
+      const geojson = buildGeoJSON();
+      fetch(SERVER_BASE + '/save', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(geojson, null, 2)
+      }).then(r => r.json()).then(d => {
+        if (d.ok) setStatus(`✓ ${imported} rue(s) importée(s) et sauvegardées (${d.version})`, 'ready');
+        else      setStatus(`✓ ${imported} rue(s) importée(s) — serveur indisponible`, 'ready');
+      }).catch(() => {
+        setStatus(`✓ ${imported} rue(s) importée(s) — serveur non démarré`, 'ready');
+      });
+    } catch(err) {
+      setStatus('Erreur import : '+err.message,'error');
+      alert('Impossible de lire ce fichier JSON :\n'+err.message);
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value='';
+}
+
+// ═══════════════════════════════════════════════════
+//  CONTEXT MENU
+// ═══════════════════════════════════════════════════
+/** Distance cumulée (mètres) depuis le début de la ligne jusqu'au point cliqué */
+function distanceAlongLine(latlng) {
+  const s = getActive(); if (!s) return 0;
+  const lls = s.markers.map(m=>m.getLatLng());
+  let bestIdx=0, minD=Infinity;
+  for (let i=0; i<lls.length-1; i++) {
+    const d=ptSegDist(latlng.lng,latlng.lat,lls[i].lng,lls[i].lat,lls[i+1].lng,lls[i+1].lat);
+    if (d<minD) { minD=d; bestIdx=i; }
+  }
+  // Distance cumulée jusqu'au début de ce segment
+  let total=0;
+  for (let i=0; i<bestIdx; i++)
+    total+=haversine(lls[i].lat,lls[i].lng,lls[i+1].lat,lls[i+1].lng);
+  // Projection dans le segment courant
+  const a=lls[bestIdx], b=lls[bestIdx+1];
+  const dx=b.lng-a.lng, dy=b.lat-a.lat, len2=dx*dx+dy*dy;
+  if (len2>0) {
+    const t=Math.max(0,Math.min(1,((latlng.lng-a.lng)*dx+(latlng.lat-a.lat)*dy)/len2));
+    total+=t*haversine(a.lat,a.lng,b.lat,b.lng);
+  }
+  return total;
+}
+
+function onLineRightClick(e) {
+  L.DomEvent.stopPropagation(e);
+  L.DomEvent.preventDefault(e);
+  openCtx(e.originalEvent, 'line', nearestSegIdx(e.latlng), e.latlng);
+}
+
+function nearestSegIdx(latlng) {
+  let best=1, minD=Infinity;
+  const s = getActive(); if (!s) return 1;
+  const lls = s.markers.map(m=>m.getLatLng());
+  for (let i=0; i<lls.length-1; i++) {
+    const d = ptSegDist(latlng.lng,latlng.lat,lls[i].lng,lls[i].lat,lls[i+1].lng,lls[i+1].lat);
+    if (d<minD) { minD=d; best=i+1; }
+  }
+  return best;
+}
+
+function openCtx(ev, mode, idx, latlng) {
+  ctxState = { mode, idx, latlng };
+  const menu = document.getElementById('ctx-menu');
+
+  // ── Info section (line right-click) ──────────────────
+  const infoEl = document.getElementById('ctx-info');
+  if (mode === 'line' && latlng) {
+    const dist   = distanceAlongLine(latlng);
+    const distFmt = dist > 1000 ? (dist/1000).toFixed(2)+' km' : Math.round(dist)+' m';
+    const total  = pathLen((getActive()?.markers||[]).map(m=>{const l=m.getLatLng();return{lat:l.lat,lon:l.lng};}));
+    const totalFmt = total>1000?(total/1000).toFixed(2)+' km':Math.round(total)+' m';
+    const activeName = getActive()?.name || 'Rue';
+    infoEl.innerHTML = `
+      <div class="ctx-info-name">📍 ${activeName}</div>
+      <div class="ctx-info-row"><span>Depuis le début</span><b>${distFmt}</b></div>
+      <div class="ctx-info-row"><span>Longueur totale</span><b>${totalFmt}</b></div>
+      <div class="ctx-info-row"><span>Coordonnées</span><b>${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</b></div>`;
+    infoEl.style.display = 'block';
+    document.getElementById('ctx-info-sep').style.display = 'block';
+  } else {
+    infoEl.style.display = 'none';
+    document.getElementById('ctx-info-sep').style.display = 'none';
+  }
+
+  // ── Title + actions ───────────────────────────────────
+  document.getElementById('ctx-title').textContent    = mode==='marker' ? `Poignée #${idx+1}` : '';
+  document.getElementById('ctx-title').style.display  = mode==='marker' ? 'block' : 'none';
+  document.getElementById('ctx-add').style.display    = mode==='line'   ? 'flex'  : 'none';
+  document.getElementById('ctx-sep-1').style.display  = mode==='line'   ? 'block' : 'none';
+  document.getElementById('ctx-del').style.display    = mode==='marker' ? 'flex'  : 'none';
+
+  menu.classList.remove('hidden');
+  menu.style.left = Math.min(ev.clientX, window.innerWidth-240)+'px';
+  menu.style.top  = Math.min(ev.clientY, window.innerHeight-180)+'px';
+}
+
+function closeCtx() {
+  document.getElementById('ctx-menu').classList.add('hidden');
+  ctxState = { mode:null, idx:-1, latlng:null };
+}
+
+// ── BUG FIX: save state BEFORE calling closeCtx ──
+function ctxAdd() {
+  pushUndoState();
+  const latlng = ctxState.latlng;   // ← save first
+  const idx    = ctxState.idx;
+  closeCtx();                        // ← then close (resets ctxState)
+  if (!latlng) return;
+  spawnMarker({ lat:latlng.lat, lon:latlng.lng }, idx);
+  refreshPolyline();
+  refreshEndpoints();
+  updateStats();
+  if (showBuf) renderBuffer();
+  renderStreetList();
+  autoSave();
+}
+
+function ctxDelete() {
+  pushUndoState();
+  const idx = ctxState.idx;         // ← save first
+  closeCtx();
+  const s = getActive(); if (!s) return;
+  if (s.markers.length <= 2) { alert('La ligne doit conserver au moins 2 poignées.'); return; }
+  s.markers[idx].remove();
+  s.markers.splice(idx, 1);
+  refreshPolyline();
+  refreshEndpoints();
+  updateStats();
+  if (showBuf) renderBuffer();
+  renderStreetList();
+  autoSave();
+}
+
+document.addEventListener('click', e => { if (!e.target.closest('#ctx-menu')) closeCtx(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeCtx();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    // Ne pas interférer si un input est en cours d'édition
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    e.preventDefault();
+    undo();
+  }
 });
 
-/* On load */
-hideAll(); home.classList.remove('hidden'); renderQuizList(); renderResultsList();
+// ═══════════════════════════════════════════════════
+//  STATS & UI
+// ═══════════════════════════════════════════════════
+function updateStats() {
+  const s = getActive();
+  if (!s || !s.markers.length) {
+    document.getElementById('stat-len').textContent = '—';
+    document.getElementById('stat-handles').textContent = '—';
+    document.getElementById('stat-seg').textContent = '—';
+    return;
+  }
+  const pts = s.markers.map(m=>{const ll=m.getLatLng();return{lat:ll.lat,lon:ll.lng};});
+  const len = pathLen(pts);
+  document.getElementById('stat-len').textContent = len>1000?(len/1000).toFixed(2)+' km':Math.round(len)+' m';
+  document.getElementById('stat-handles').textContent = s.markers.length;
+  document.getElementById('stat-seg').textContent = Math.max(0,s.markers.length-1);
+  s.markers.forEach((m,i)=>updateTooltip(m,i));
+  updateGFStats();
+  if (gfShowCircles) renderGeofencingCircles();  // re-render all streets (active highlight changes)
+}
+
+function toggleNumbers(on) { showNums=on; const s=getActive(); if(s) s.markers.forEach((m,i)=>updateTooltip(m,i)); }
+function setStatus(msg,type='loading') { document.getElementById('status-text').textContent=msg; document.getElementById('status-dot').className=type; }
+
+function fitStreet() {
+  map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+}
+
+function resetLine() {
+  const s = getActive();
+  if (!s || !s.origPts) return;
+  pushUndoState();
+  buildLineForStreet(s, s.origPts); updateStats();
+  setStatus('Ligne réinitialisée','ready');
+  if (showBuf) renderBuffer();
+  renderStreetList();
+}
+
+// ═══════════════════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
+//  BUILD GEOJSON FROM CURRENT STATE
+// ═══════════════════════════════════════════════════
+function buildGeoJSON() {
+  return {
+    type: 'FeatureCollection',
+    properties: {
+      project: 'Paris Geofencing',
+      saved_at: new Date().toISOString(),
+      street_count: streets.length
+    },
+    features: streets.map(s => {
+      const pts = s.markers.map(m=>{const ll=m.getLatLng();return{lat:ll.lat,lon:ll.lng};});
+      return {
+        type:'Feature',
+        properties:{
+          name: s.name, city:'Paris', type:'geofencing-centerline',
+          total_length_m: Math.round(pathLen(pts)), anchor_count: s.markers.length,
+          buffer_width_m: bufferWidth, line_color: s.color,
+          source:'OpenStreetMap / Paris Geofencing Editor',
+          generated_at: new Date().toISOString()
+        },
+        geometry:{
+          type:'LineString',
+          coordinates: s.markers.map(m=>{const ll=m.getLatLng();return[ll.lng,ll.lat];})
+        }
+      };
+    })
+  };
+}
+
+// ═══════════════════════════════════════════════════
+//  AUTO-SAVE — sauvegarde versionnée côté serveur
+//  Appelée automatiquement après chaque modification
+// ═══════════════════════════════════════════════════
+let autoSaveTimer = null;
+
+function autoSave() {
+  if (!streets.length) return;
+  clearTimeout(autoSaveTimer);
+  // Debounce : attendre 1s après la dernière modification
+  autoSaveTimer = setTimeout(() => {
+    const geojson = buildGeoJSON();
+    const body = JSON.stringify(geojson, null, 2);
+    fetch(SERVER_BASE + '/save', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body
+    }).then(r=>r.json()).then(d=>{
+      if (d.ok) {
+        console.log(`Auto-saved: ${d.version} (${d.streets} rue(s))`);
+        setStatus(`${streets.length} rue(s) — sauvegardé ✓`, 'ready');
+      }
+    }).catch(()=>{ /* serveur non disponible — pas grave */ });
+  }, 1000);
+}
+
+// ═══════════════════════════════════════════════════
+//  MANUEL SAVE — sauvegarde versionnée dans /versions
+// ═══════════════════════════════════════════════════
+function manualSave() {
+  if (!streets.length) { setStatus('Aucune donnée à sauvegarder', 'loading'); return; }
+  const btn = document.getElementById('btn-manual-save');
+  if (btn) { btn.disabled = true; btn.innerHTML = '⏳&nbsp; Sauvegarde…'; }
+
+  const geojson = buildGeoJSON();
+  fetch(SERVER_BASE + '/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(geojson, null, 2)
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      setStatus(`💾 Sauvegardé : ${d.version} (${d.streets} rue(s))`, 'ready');
+    } else {
+      setStatus('Erreur lors de la sauvegarde', 'loading');
+    }
+  }).catch(() => {
+    setStatus('Serveur local non disponible — lancez server.py', 'loading');
+  }).finally(() => {
+    if (btn) { btn.disabled = false; btn.innerHTML = '💾&nbsp; Sauvegarder'; }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  RESET — efface tout et repart de zéro
+// ═══════════════════════════════════════════════════
+function resetAll() {
+  if (!streets.length) {
+    setStatus('Aucune rue à effacer', 'loading');
+    return;
+  }
+  const n = streets.length;
+  if (!confirm(`Effacer les ${n} rue(s) chargée(s) ? Cette action est irréversible.`)) return;
+
+  // Supprimer tous les layers Leaflet de chaque rue
+  streets.forEach(s => {
+    s.markers.forEach(m => m.remove());
+    if (s.polyline)    s.polyline.remove();
+    if (s.hitPolyline) s.hitPolyline.remove();
+    if (s.bufferLayer) s.bufferLayer.remove();
+  });
+
+  // Réinitialiser l'état global
+  streets          = [];
+  activeStreetId   = null;
+  streetIdCounter  = 0;
+  undoStack        = [];
+
+  renderStreetList();
+  updateStats();
+  updateStreetNameBar();
+  updateUndoBtn();
+  updateCurrentFileLabel(null);
+  setStatus('Carte réinitialisée — importez un fichier GeoJSON', 'loading');
+
+  // Proposer l'import directement
+  setTimeout(() => {
+    document.getElementById('json-file-input').click();
+  }, 300);
+}
+
+// ═══════════════════════════════════════════════════
+//  EXPORT — téléchargement + sauvegarde versionnée
+// ═══════════════════════════════════════════════════
+function exportGeoJSON() {
+  if (!streets.length) { alert('Aucune rue à exporter.'); return; }
+
+  const geojson = buildGeoJSON();
+  const body = JSON.stringify(geojson, null, 2);
+
+  // Nom du fichier — même nomenclature que le serveur : geofencing_YYYY-MM-DD_HH-MM-SS.geojson
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const ts = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  const FILENAME = `geofencing_${ts}.geojson`;
+
+  // ① Téléchargement navigateur
+  const blob=new Blob([body],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'),{href:url,download:FILENAME}).click();
+  URL.revokeObjectURL(url);
+
+  // ② Sauvegarde versionnée côté serveur
+  fetch(SERVER_BASE + '/save', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body
+  }).then(r=>r.json()).then(d=>{
+    if (d.ok) setStatus(`✓ Exporté : ${FILENAME} — version ${d.version}`, 'ready');
+    else setStatus(`Exporté (save serveur échoué)`, 'ready');
+  }).catch(()=>{
+    setStatus(`✓ GeoJSON exporté (pas de serveur local actif)`, 'ready');
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  LOAD LATEST — charger la dernière version sauvegardée
+// ═══════════════════════════════════════════════════
+async function loadLatestSave() {
+  try {
+    const res = await fetch(SERVER_BASE + '/load-latest');
+    if (!res.ok) return false;
+    const json = await res.json();
+    if (!json.ok || !json.data?.features?.length) return false;
+    loadGeoJSONFeatures(json.data);
+    return true;
+  } catch(e) {
+    return false;  // serveur non dispo, on continue avec le fallback
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  DONNÉES EMBARQUÉES — dernière sauvegarde intégrée au HTML
+//  Chargées automatiquement si le serveur n'est pas disponible
+//  Mis à jour le 23/03/2026
+// ═══════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
+//  DONNÉES EMBARQUÉES — 105 rues avec arrondissements
+//  Mis à jour le 24/03/2026
+// ═══════════════════════════════════════════════════
+function getEmbeddedGeoJSON() {
+  // 92 rues — Paris 1er–6e arr. — mis à jour le 24/03/2026
+  return {"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Allée Célestin Hennion","city":"Paris","type":"geofencing-centerline","total_length_m":66,"anchor_count":2,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3473459482192998,48.8551751699283],[2.3476812243461613,48.85572931360579]]}},{"type":"Feature","properties":{"name":"Boulevard Saint-Germain","city":"Paris","type":"geofencing-centerline","total_length_m":3203,"anchor_count":33,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"7e"},"geometry":{"type":"LineString","coordinates":[[2.3189848,48.8625251],[2.3199242293904736,48.86190037710674],[2.3206650353369853,48.86114471699693],[2.321367512241486,48.86037322972502],[2.322088890672565,48.85960939593825],[2.3228185936202848,48.85884897223719],[2.3235332319594924,48.85808236531717],[2.3242592999652665,48.85732041287549],[2.3250968966008223,48.85661091882526],[2.326080170710182,48.85599158523842],[2.3272089056716663,48.85548488874231],[2.3284242776647233,48.855073458471836],[2.32967159568585,48.85470628425199],[2.330937419627578,48.85436769880636],[2.33222534274499,48.85406662351708],[2.3335076025366845,48.85375527685671],[2.3347895869045803,48.85344344363962],[2.33606893779293,48.85312701697979],[2.337351337425584,48.8528159873795],[2.3386332430253924,48.85250408120275],[2.3399179945271023,48.85219730297036],[2.3411993933096062,48.85188449949883],[2.342479150069476,48.8515688243096],[2.3437621979286516,48.85125905573545],[2.345047299381435,48.85095295617089],[2.3463333980524412,48.85064871655733],[2.3476125288636225,48.85033200685961],[2.348890660223485,48.85001356990704],[2.350169760250806,48.849696844714245],[2.3504975438117985,48.849617510830136],[2.3528803745317863,48.84951999186779],[2.3542440259744755,48.84946037592752],[2.3556876182556157,48.849368645992264]]}},{"type":"Feature","properties":{"name":"Boulevard Saint-Michel","color":"#2ecc71","arrondissement":"5e","line_color":"#2ecc71"},"geometry":{"type":"LineString","coordinates":[[2.3441309,48.8533927],[2.3437531,48.8527668],[2.3433548,48.851919],[2.3430393,48.8512675],[2.3425679,48.8503131],[2.3422205,48.8496066],[2.3416298,48.8486287],[2.3410612,48.8478514],[2.3407055,48.8472625],[2.3403841,48.8467411],[2.3400044,48.8457998],[2.3388852,48.8437288],[2.338569,48.8431566],[2.3380313,48.8423783],[2.3377545,48.8416774],[2.3373138,48.8409292]]}},{"type":"Feature","properties":{"name":"Boulevard du Palais","city":"Paris","type":"geofencing-centerline","total_length_m":210,"anchor_count":6,"buffer_width_m":12,"line_color":"#f1c40f","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3464071750640874,48.85606109096103],[2.3462837934494023,48.85588461391817],[2.3461335897445683,48.85564107457732],[2.345870733261109,48.85531635361317],[2.345243096351624,48.854666905365924],[2.3450016975402836,48.85441806562564]]}},{"type":"Feature","properties":{"name":"Cour de Rohan","city":"Paris","type":"geofencing-centerline","total_length_m":46,"anchor_count":4,"buffer_width_m":12,"line_color":"#1abc9c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3391414,48.8530827],[2.33934760093689,48.853092664326454],[2.33959436416626,48.85297618264145],[2.33959972858429,48.85289852803421]]}},{"type":"Feature","properties":{"name":"Passage Dauphine","city":"Paris","type":"geofencing-centerline","total_length_m":88,"anchor_count":3,"buffer_width_m":12,"line_color":"#2ecc71","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3380574584007268,48.854776323867306],[2.3386904597282414,48.854876918085004],[2.339194715023041,48.85472867390418]]}},{"type":"Feature","properties":{"name":"Pont Neuf","city":"Paris","type":"geofencing-centerline","total_length_m":254,"anchor_count":4,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3406404256820683,48.85630109874092],[2.3412787914276127,48.857056409833454],[2.341750860214234,48.85762817981037],[2.3423114418983464,48.85830229528282]]}},{"type":"Feature","properties":{"name":"Pont Saint-Louis","city":"Paris","type":"geofencing-centerline","total_length_m":66,"anchor_count":2,"buffer_width_m":12,"line_color":"#16a085","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.352310717105866,48.85267085815059],[2.3531717061996464,48.85283852211883]]}},{"type":"Feature","properties":{"name":"Pont au Double","color":"#9b59b6","arrondissement":"5e","line_color":"#9b59b6"},"geometry":{"type":"LineString","coordinates":[[2.3483812808990483,48.85253143189675],[2.348510026931763,48.85269027190197],[2.3482798,48.8523914],[2.3485529,48.8527643]]}},{"type":"Feature","properties":{"name":"Pont de l'Archevêché","city":"Paris","type":"geofencing-centerline","total_length_m":51,"anchor_count":2,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3514443635940556,48.851371884591735],[2.3517152667045598,48.85179193679365]]}},{"type":"Feature","properties":{"name":"Port de Montebello","city":"Paris","type":"geofencing-centerline","total_length_m":363,"anchor_count":8,"buffer_width_m":12,"line_color":"#e67e22","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3470228,48.8531209],[2.347868978977204,48.852708803203065],[2.3481117188930516,48.85257467172586],[2.3484456539154057,48.85240435952973],[2.3489914834499364,48.85219257153464],[2.349801510572434,48.851874005404774],[2.3505270481109624,48.851618974549076],[2.35120564699173,48.85138247418634]]}},{"type":"Feature","properties":{"name":"Port de la Tournelle","city":"Paris","type":"geofencing-centerline","total_length_m":589,"anchor_count":13,"buffer_width_m":12,"line_color":"#d35400","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.351683080196381,48.85126598852243],[2.352269142866135,48.85118127150571],[2.3526969552040105,48.85109831928798],[2.3534278571605687,48.85086446389171],[2.353867739439011,48.85072503260736],[2.35457718372345,48.85051764991561],[2.3549057543277745,48.850311148849904],[2.3559544980525975,48.849999630673494],[2.3570716381073002,48.8496439857401],[2.3580707609653477,48.8493377584261],[2.358575016260147,48.84917008273446],[2.358786910772324,48.84909418723681],[2.358903586864472,48.84901123156127]]}},{"type":"Feature","properties":{"name":"Promenade Maurice Carême","city":"Paris","type":"geofencing-centerline","total_length_m":362,"anchor_count":5,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.347217202186585,48.853380337629815],[2.348413467407227,48.85283146259467],[2.3498189449310307,48.852316114640665],[2.3509266972541814,48.85202314049355],[2.3515753,48.8518811]]}},{"type":"Feature","properties":{"name":"Quai Saint-Michel","city":"Paris","type":"geofencing-centerline","total_length_m":165,"anchor_count":3,"buffer_width_m":12,"line_color":"#d35400","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3446100950241093,48.85367859838918],[2.345688343048096,48.85339269166104],[2.3467022180557255,48.85312796175326]]}},{"type":"Feature","properties":{"name":"Quai aux Fleurs","city":"Paris","type":"geofencing-centerline","total_length_m":286,"anchor_count":7,"buffer_width_m":12,"line_color":"#8e44ad","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3504278063774113,48.85499692495749],[2.3509186506271367,48.85474985167116],[2.3512954955570393,48.85448215906825],[2.3518225550651555,48.85394861991097],[2.352012991905213,48.85357623690874],[2.3521015048027043,48.85323208901733],[2.352155148983002,48.8528155786616]]}},{"type":"Feature","properties":{"name":"Quai de Conti","city":"Paris","type":"geofencing-centerline","total_length_m":333,"anchor_count":6,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3401898145675664,48.856332864390275],[2.3397874832153325,48.85653404636806],[2.3392564058303837,48.85683758255869],[2.33810305595398,48.85745876716474],[2.337207198143006,48.857674062303225],[2.33635425567627,48.85787170948396]]}},{"type":"Feature","properties":{"name":"Quai de Gesvres","city":"Paris","type":"geofencing-centerline","total_length_m":237,"anchor_count":4,"buffer_width_m":12,"line_color":"#e67e22","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3505270481109624,48.85615285877746],[2.349592776887797,48.85647832167039],[2.3489794135093693,48.85670346214328],[2.3476302623748784,48.85709523392743]]}},{"type":"Feature","properties":{"name":"Quai de Montebello","city":"Paris","type":"geofencing-centerline","total_length_m":289,"anchor_count":5,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3502802848815922,48.85147778043706],[2.3495292663574223,48.85179193679365],[2.3482739925384526,48.85234964771682],[2.3478046059608464,48.85256672971922],[2.3470240831375127,48.85295323924729]]}},{"type":"Feature","properties":{"name":"Quai de l'Archevêché","city":"Paris","type":"geofencing-centerline","total_length_m":75,"anchor_count":3,"buffer_width_m":12,"line_color":"#d35400","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3517930507659917,48.85192254054161],[2.35198333676471,48.852213333725395],[2.3521953821182255,48.85254731591993]]}},{"type":"Feature","properties":{"name":"Quai de l'Horloge","city":"Paris","type":"geofencing-centerline","total_length_m":361,"anchor_count":5,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3417776823043828,48.85711994015339],[2.3427004154038515,48.85699680249374],[2.344043704199383,48.8568398832992],[2.345348701490937,48.85657376288746],[2.3464808,48.8561977]]}},{"type":"Feature","properties":{"name":"Quai de l'Hôtel de Ville","city":"Paris","type":"geofencing-centerline","total_length_m":537,"anchor_count":8,"buffer_width_m":12,"line_color":"#16a085","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.351385354995728,48.85584225933529],[2.351892985081042,48.855625483781076],[2.3528176546096806,48.85526164498255],[2.353359460830689,48.854991630542706],[2.354276776313782,48.8546280793886],[2.3551887273788457,48.854268055255545],[2.35682487487793,48.85367859838918],[2.3576831817626958,48.853378572767966]]}},{"type":"Feature","properties":{"name":"Quai de la Corse","city":"Paris","type":"geofencing-centerline","total_length_m":267,"anchor_count":4,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3467236757278447,48.856110504421544],[2.347732620923424,48.85583659548454],[2.3495990037918095,48.85530223526261],[2.3500549793243413,48.85512575554453]]}},{"type":"Feature","properties":{"name":"Quai de la Mégisserie","city":"Paris","type":"geofencing-centerline","total_length_m":302,"anchor_count":5,"buffer_width_m":12,"line_color":"#1abc9c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3428264260292058,48.85837641213684],[2.34372973689139,48.85814258558996],[2.344995173782779,48.85780257117992],[2.346260610674169,48.85746255676988],[2.346645891666413,48.857352883970066]]}},{"type":"Feature","properties":{"name":"Quai de la Tournelle","city":"Paris","type":"geofencing-centerline","total_length_m":425,"anchor_count":6,"buffer_width_m":12,"line_color":"#f1c40f","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3505967855453496,48.85135247032912],[2.351409494876862,48.85107008020376],[2.3528652181712886,48.850632555275965],[2.3540943861007695,48.850224665244546],[2.355301380157471,48.84984342961185],[2.3558190464973454,48.8496863455669]]}},{"type":"Feature","properties":{"name":"Quai des Grands Augustins","city":"Paris","type":"geofencing-centerline","total_length_m":333,"anchor_count":5,"buffer_width_m":12,"line_color":"#f1c40f","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.344046831130982,48.85389390978565],[2.3433101911751772,48.85423728127996],[2.3422736303906646,48.85481775206455],[2.3413680651953324,48.855491376032276],[2.3407316207885747,48.8559269684652]]}},{"type":"Feature","properties":{"name":"Quai des Orfèvres","city":"Paris","type":"geofencing-centerline","total_length_m":348,"anchor_count":6,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3414558172225957,48.85674581599748],[2.341978936457506,48.85625478329137],[2.3427930336500493,48.85553239594167],[2.3433387279510502,48.8550375154522],[2.3439878225326543,48.85472337946103],[2.344615459442139,48.85445865658967]]}},{"type":"Feature","properties":{"name":"Quai du Louvre","city":"Paris","type":"geofencing-centerline","total_length_m":171,"anchor_count":3,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.342273890972138,48.858524645515665],[2.341159184410777,48.85873561174439],[2.340028882026673,48.85895875502838]]}},{"type":"Feature","properties":{"name":"Quai du Marché Neuf - Maurice Grimaud","city":"Paris","type":"geofencing-centerline","total_length_m":150,"anchor_count":3,"buffer_width_m":12,"line_color":"#2980b9","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3451089859008794,48.854264525594374],[2.3460853099823002,48.853918617591596],[2.3469221591949467,48.85363977164536]]}},{"type":"Feature","properties":{"name":"Rue Aubé","city":"Paris","type":"geofencing-centerline","total_length_m":61,"anchor_count":2,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.347069680690766,48.85528458731878],[2.347388863563538,48.85579284560999]]}},{"type":"Feature","properties":{"name":"Rue Bonaparte","city":"Paris","type":"geofencing-centerline","total_length_m":999,"anchor_count":17,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.335276007652283,48.85759994440924],[2.3350721597671513,48.85721170602874],[2.3348414897918706,48.85683758255869],[2.334174642668384,48.855871320943734],[2.333934903144837,48.8554981270211],[2.333776652812958,48.85495280481723],[2.333637177944184,48.85449748269842],[2.33335554599762,48.85384978867328],[2.333382368087769,48.853602709725465],[2.333181202411652,48.852778516131565],[2.3328995704650883,48.8514513064967],[2.3328727483749394,48.85129422749614],[2.3329398036003117,48.851188331262584],[2.3327760518066336,48.85058001145293],[2.33273059129715,48.85027584943718],[2.3326984047889714,48.85013288656123],[2.3327466845512395,48.8488867977903]]}},{"type":"Feature","properties":{"name":"Rue Boutebrie","city":"Paris","type":"geofencing-centerline","total_length_m":51,"anchor_count":2,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.344513535499573,48.8512042157119],[2.3447549343109135,48.85163485886176]]}},{"type":"Feature","properties":{"name":"Rue Cardinale","city":"Paris","type":"geofencing-centerline","total_length_m":56,"anchor_count":4,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.335951924324036,48.85404303885762],[2.3361249268054967,48.85425217177828],[2.3361182212829594,48.85438982841383],[2.335951924324036,48.85445071488193]]}},{"type":"Feature","properties":{"name":"Rue Chanoinesse","city":"Paris","type":"geofencing-centerline","total_length_m":189,"anchor_count":11,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3498994112014775,48.85432452980058],[2.3501247167587285,48.85423805312761],[2.3507885634899144,48.853801255404754],[2.3508824408054356,48.85372624935179],[2.350915968418122,48.85363712436627],[2.3511198163032536,48.853525938518366],[2.3512284457683568,48.853425341586046],[2.3513022065162663,48.85328856473101],[2.351304888725281,48.8531914970588],[2.3512794077396397,48.85312707931788],[2.351225763559342,48.85301412746254]]}},{"type":"Feature","properties":{"name":"Rue Christine","city":"Paris","type":"geofencing-centerline","total_length_m":82,"anchor_count":2,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3404419422149663,48.85432100014338],[2.3394414782524113,48.85464925719815]]}},{"type":"Feature","properties":{"name":"Rue Cochin","city":"Paris","type":"geofencing-centerline","total_length_m":57,"anchor_count":2,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.352383136749268,48.85022996016346],[2.35308051109314,48.85000404312578]]}},{"type":"Feature","properties":{"name":"Rue Dante","city":"Paris","type":"geofencing-centerline","total_length_m":96,"anchor_count":3,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.345919013023377,48.85096771339001],[2.346568107604981,48.851214805341975],[2.3470562696456914,48.85139835857405]]}},{"type":"Feature","properties":{"name":"Rue Danton","line_color":"#9b59b6","color":"#9b59b6","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3427976,48.8529505],[2.3412746,48.8523153]]}},{"type":"Feature","properties":{"name":"Rue Dauphine","city":"Paris","type":"geofencing-centerline","total_length_m":272,"anchor_count":5,"buffer_width_m":12,"line_color":"#2980b9","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.338545620441437,48.853789783898065],[2.3390901088714604,48.85442512492611],[2.339752614498139,48.855222819466455],[2.340275645256043,48.85584578888524],[2.340348064899445,48.8559269684652]]}},{"type":"Feature","properties":{"name":"Rue Domat","city":"Paris","type":"geofencing-centerline","total_length_m":85,"anchor_count":3,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.347442507743836,48.85070120570348],[2.3469060659408574,48.85085828656454],[2.3463803529739384,48.85100654220607]]}},{"type":"Feature","properties":{"name":"Rue Frédéric Sauton","city":"Paris","type":"geofencing-centerline","total_length_m":90,"anchor_count":3,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.348858714103699,48.85052647472848],[2.349110841751099,48.850974773176986],[2.3492556810379033,48.85128893268979]]}},{"type":"Feature","properties":{"name":"Rue Galande","city":"Paris","type":"geofencing-centerline","total_length_m":151,"anchor_count":7,"buffer_width_m":12,"line_color":"#e67e22","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3478743433952336,48.851271283331215],[2.3477724194526677,48.851250104092706],[2.3473969101905827,48.85144424677692],[2.3471501469612126,48.851518373785034],[2.3468309640884404,48.85176193318182],[2.34659492969513,48.852081382478595],[2.3464339971542363,48.852136094584644]]}},{"type":"Feature","properties":{"name":"Rue Guénégaud","city":"Paris","type":"geofencing-centerline","total_length_m":182,"anchor_count":2,"buffer_width_m":12,"line_color":"#d35400","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3378428816795354,48.855319883200195],[2.339779436588288,48.85634698245018]]}},{"type":"Feature","properties":{"name":"Rue Gît-le-Cœur","city":"Paris","type":"geofencing-centerline","total_length_m":96,"anchor_count":3,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.34234631061554,48.85338916193815],[2.342716455459595,48.85379860813421],[2.343022227287293,48.85413392795578]]}},{"type":"Feature","properties":{"name":"Rue Hautefeuille","city":"Paris","type":"geofencing-centerline","total_length_m":253,"anchor_count":6,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3432362,48.8528759],[2.342893481254578,48.85238847546116],[2.342595756053925,48.85206549830759],[2.3420056700706486,48.85166133270504],[2.341817915439606,48.85147778043706],[2.3413833975791936,48.850974773176986]]}},{"type":"Feature","properties":{"name":"Rue Jacob","color":"#9b59b6","arrondissement":"6e","line_color":"#9b59b6"},"geometry":{"type":"LineString","coordinates":[[2.3340709,48.8554601],[2.3335906,48.8556295],[2.3324748,48.8560282],[2.3320977,48.8561629],[2.3316717,48.8563151],[2.3368794,48.8545063],[2.336101,48.8547693]]}},{"type":"Feature","properties":{"name":"Rue Lagrange","city":"Paris","type":"geofencing-centerline","total_length_m":211,"anchor_count":6,"buffer_width_m":12,"line_color":"#1abc9c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.348185479640961,48.85224551861739],[2.347885072231293,48.851825470220916],[2.347742915153504,48.851684276691216],[2.3477777838706975,48.85156602680373],[2.3483222723007207,48.85087593606868],[2.348542213439942,48.85054412434962]]}},{"type":"Feature","properties":{"name":"Rue Massillon","city":"Paris","type":"geofencing-centerline","total_length_m":44,"anchor_count":3,"buffer_width_m":12,"line_color":"#2980b9","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3506088554859166,48.85322944171669],[2.350738942623139,48.85339092679963],[2.350865006446839,48.85358329632789]]}},{"type":"Feature","properties":{"name":"Rue Mazarine","city":"Paris","type":"geofencing-centerline","total_length_m":387,"anchor_count":8,"buffer_width_m":12,"line_color":"#2980b9","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3383069038391118,48.85385331836371],[2.3380358763794407,48.854533868019786],[2.3377087712287907,48.855386945306286],[2.337354719638825,48.85626756831142],[2.33709990978241,48.856855229955016],[2.336981892585755,48.85700523257262],[2.3368489675891877,48.85705952789877],[2.336700260639191,48.85709346919654]]}},{"type":"Feature","properties":{"name":"Rue Maître Albert","city":"Paris","type":"geofencing-centerline","total_length_m":164,"anchor_count":4,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.350360751152039,48.851366589793585],[2.349910140037537,48.85086181646588],[2.349464893341065,48.850413517006025],[2.3489284515380864,48.850402927206474]]}},{"type":"Feature","properties":{"name":"Rue Mignon","city":"Paris","type":"geofencing-centerline","total_length_m":41,"anchor_count":2,"buffer_width_m":12,"line_color":"#16a085","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.341520190238953,48.851949014232765],[2.3417615890502934,48.85227728684016]]}},{"type":"Feature","properties":{"name":"Rue Saint-André des Arts","city":"Paris","type":"geofencing-centerline","total_length_m":325,"anchor_count":6,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3430329561233525,48.85322326468132],[2.3427137732505803,48.853274445808566],[2.3420834541320805,48.85332386201968],[2.3408094048500065,48.853399751106096],[2.339779436588288,48.853484464369],[2.3386341333389287,48.85362212311549]]}},{"type":"Feature","properties":{"name":"Rue Saint-Séverin","city":"Paris","type":"geofencing-centerline","total_length_m":166,"anchor_count":6,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3440361022949223,48.85271145053124],[2.3445376753807072,48.85256672971922],[2.3448032140731816,48.85247142554141],[2.3451009392738347,48.852441422336746],[2.345669567584992,48.85229670074419],[2.3461604118347172,48.85220492585896]]}},{"type":"Feature","properties":{"name":"Rue Serpente","line_color":"#d35400","color":"#d35400","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3433796,48.8518427],[2.3418689,48.8523823],[2.3406504,48.8524911],[2.3405938,48.852497]]}},{"type":"Feature","properties":{"name":"Rue Suger","city":"Paris","type":"geofencing-centerline","total_length_m":134,"anchor_count":5,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.342721819877625,48.853007950400595],[2.342523336410523,48.85301853964918],[2.3420807719230656,48.852997361149775],[2.3413646221160893,48.85293912023029],[2.340900599956513,48.852929413403785]]}},{"type":"Feature","properties":{"name":"Rue Séguier","city":"Paris","type":"geofencing-centerline","total_length_m":131,"anchor_count":3,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3415631055831914,48.85344563747463],[2.3420405387878422,48.854073923521135],[2.3424106836318974,48.85448689376265]]}},{"type":"Feature","properties":{"name":"Rue Visconti","city":"Paris","type":"geofencing-centerline","total_length_m":163,"anchor_count":2,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.334406971931458,48.85590932074161],[2.33660638332367,48.85567989976902]]}},{"type":"Feature","properties":{"name":"Rue Xavier Privas","city":"Paris","type":"geofencing-centerline","total_length_m":95,"anchor_count":3,"buffer_width_m":12,"line_color":"#f1c40f","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.345854337570636,48.853253645609676],[2.34559714794159,48.85289499827648],[2.3451572656631474,48.85253496168011]]}},{"type":"Feature","properties":{"name":"Rue d'Arcole","city":"Paris","type":"geofencing-centerline","total_length_m":152,"anchor_count":4,"buffer_width_m":12,"line_color":"#16a085","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3492503166198735,48.8537015414509],[2.349487208641471,48.85401779532869],[2.349782034320006,48.85442345854254],[2.3501515388488774,48.85493692155721]]}},{"type":"Feature","properties":{"name":"Rue de Buci","city":"Paris","type":"geofencing-centerline","total_length_m":178,"anchor_count":7,"buffer_width_m":12,"line_color":"#1abc9c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.336005568504334,48.85331503769984],[2.3361369967460637,48.853436813176245],[2.336499094963074,48.85367330383499],[2.336877286434174,48.85383037537152],[2.337201833724976,48.853851553518524],[2.337826788425446,48.853759781483475],[2.33809769153595,48.85371918995279]]}},{"type":"Feature","properties":{"name":"Rue de Harlay","city":"Paris","type":"geofencing-centerline","total_length_m":111,"anchor_count":4,"buffer_width_m":12,"line_color":"#1abc9c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.3426574468612675,48.85588461391817],[2.3428684296932056,48.85615637243733],[2.343185609319394,48.856554674004244],[2.343365550041199,48.85677052239589]]}},{"type":"Feature","properties":{"name":"Rue de Lutèce","city":"Paris","type":"geofencing-centerline","total_length_m":183,"anchor_count":8,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.34609603881836,48.855249291412505],[2.3463749885559086,48.855153992341236],[2.3464795947074895,48.8553216479936],[2.346289157867432,48.855443418589125],[2.3467290401458745,48.85529870567434],[2.346745133399964,48.855134579545215],[2.3470535874366765,48.8550092785898],[2.3475337028503422,48.85484868113202]]}},{"type":"Feature","properties":{"name":"Rue de Nevers","city":"Paris","type":"geofencing-centerline","total_length_m":133,"anchor_count":3,"buffer_width_m":12,"line_color":"#8e44ad","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3386577,48.8553621],[2.3398867249488835,48.85602050129626],[2.3400932550430302,48.85609462152885]]}},{"type":"Feature","properties":{"name":"Rue de Poissy","city":"Paris","type":"geofencing-centerline","total_length_m":293,"anchor_count":5,"buffer_width_m":12,"line_color":"#8e44ad","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.353434562683106,48.85028996920525],[2.353308498859406,48.85009052711217],[2.352860968158462,48.849541924033694],[2.352263134079231,48.848733212016846],[2.3516653,48.8479245]]}},{"type":"Feature","properties":{"name":"Rue de Pontoise","city":"Paris","type":"geofencing-centerline","total_length_m":254,"anchor_count":4,"buffer_width_m":12,"line_color":"#2980b9","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3524770140647893,48.85054941923474],[2.3520725207514284,48.84999532322309],[2.351486060375714,48.849183011611544],[2.350983023643494,48.848482606528286]]}},{"type":"Feature","properties":{"name":"Rue de Rennes","city":"Paris","type":"geofencing-centerline","total_length_m":1233,"anchor_count":14,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3241805,48.844189],[2.324915579562531,48.84494713553227],[2.3256506591250625,48.84570527106455],[2.3263857386875935,48.846463406596826],[2.3271208182501244,48.847221542129105],[2.3278359993935274,48.847987669325136],[2.3285230777761106,48.848765083237645],[2.3292101561586938,48.849542497150146],[2.329897234541277,48.850319911062655],[2.33058431292386,48.851097324975164],[2.3312713913064433,48.85187473888767],[2.3319584696890265,48.852652152800175],[2.3326455480716097,48.853429566712684],[2.3328713,48.853685]]}},{"type":"Feature","properties":{"name":"Rue de Rivoli","city":"Paris","type":"geofencing-centerline","total_length_m":3086,"anchor_count":27,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"1er"},"geometry":{"type":"LineString","coordinates":[[2.323597669601441,48.86637332881225],[2.324096560478211,48.86629216617396],[2.325915098190308,48.86571343745897],[2.327036261558533,48.865353493053135],[2.328312993049622,48.86493708354968],[2.330083250999451,48.86435128126382],[2.3318213224411015,48.8638007620223],[2.333637177944184,48.86322200449507],[2.3353162407875065,48.86269088270434],[2.337081134319306,48.86214387430383],[2.338545620441437,48.86166744276122],[2.339822351932526,48.86125276717152],[2.3407343029975896,48.86096337451177],[2.341750860214234,48.86060868976249],[2.3431563377380376,48.860158712956114],[2.3448085784912114,48.85962050009043],[2.3466056585311894,48.85905757618],[2.3483303189277653,48.85847346975592],[2.350113987922669,48.85792288585892],[2.3515462875366215,48.8574728849071],[2.3538476228713994,48.85693287842495],[2.3551404476165776,48.85663993129474],[2.3566639423370366,48.856269333071424],[2.358192801475525,48.85589520255827],[2.3595553636550903,48.855612838055364],[2.3608911037445073,48.855266939368754],[2.3619854450225835,48.854959864042286]]}},{"type":"Feature","properties":{"name":"Rue de Savoie","line_color":"#2ecc71","color":"#2ecc71","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.342189,48.8542389],[2.3407469,48.8543864],[2.3406971,48.8543915]]}},{"type":"Feature","properties":{"name":"Rue de Seine","line_color":"#8e44ad","color":"#8e44ad","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3370565,48.8514647],[2.337007,48.852485],[2.3369521,48.8537824],[2.3368031,48.8550692],[2.336625,48.8562293],[2.3364895,48.8572568],[2.3360807,48.857598]]}},{"type":"Feature","properties":{"name":"Rue de l'Abbaye","line_color":"#3498db","color":"#3498db","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3360616,48.8539523],[2.3355075,48.8540461],[2.3337259,48.8544751],[2.3336373,48.8544959]]}},{"type":"Feature","properties":{"name":"Rue de l'Ancienne Comédie","city":"Paris","type":"geofencing-centerline","total_length_m":93,"anchor_count":3,"buffer_width_m":12,"line_color":"#16a085","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.338451743125916,48.8535074075197],[2.338749468326569,48.852778516131565],[2.338770925998688,48.85269380167413]]}},{"type":"Feature","properties":{"name":"Rue de l'Hôtel Colbert","color":"#e74c3c","arrondissement":"5e","line_color":"#e74c3c"},"geometry":{"type":"LineString","coordinates":[[2.349915504455567,48.852058438674376],[2.3494058847427373,48.85225963783003],[2.348960638046265,48.85248907447689],[2.3489713668823247,48.851832529886956],[2.3486065864562993,48.85164897824658],[2.3481506109237675,48.85143895198643]]}},{"type":"Feature","properties":{"name":"Rue de l'Échaudé","city":"Paris","type":"geofencing-centerline","total_length_m":190,"anchor_count":4,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.335600554943085,48.85336974845777],[2.3361450433731084,48.854077453195735],[2.3366412520408635,48.85482220897414],[2.336708307266236,48.8549192734846]]}},{"type":"Feature","properties":{"name":"Rue de l'Éperon","city":"Paris","type":"geofencing-centerline","total_length_m":129,"anchor_count":4,"buffer_width_m":12,"line_color":"#e67e22","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3405212,48.852155],[2.340694069862366,48.852900292912985],[2.340744591716027,48.853041098607136],[2.340897917747498,48.85328327013555]]}},{"type":"Feature","properties":{"name":"Rue de la Bièvre","line_color":"#27ae60","color":"#27ae60","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3494465,48.8498773],[2.3505211,48.850852],[2.3508616,48.8512566]]}},{"type":"Feature","properties":{"name":"Rue de la Bûcherie","city":"Paris","type":"geofencing-centerline","total_length_m":238,"anchor_count":4,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.349134981632233,48.85143365719537],[2.349038422107697,48.85145836621551],[2.347909212112427,48.85229140604385],[2.3467178,48.8528336]]}},{"type":"Feature","properties":{"name":"Rue de la Cité","city":"Paris","type":"geofencing-centerline","total_length_m":224,"anchor_count":7,"buffer_width_m":12,"line_color":"#e67e22","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3471501469612126,48.85367683353783],[2.34728623638932,48.85389756186073],[2.3475329516589003,48.854316895776535],[2.3477798919048323,48.854736172527325],[2.3480299967739198,48.855154639385766],[2.348166704177857,48.85539223967926],[2.348265945911408,48.85555107060804]]}},{"type":"Feature","properties":{"name":"Rue de la Colombe","city":"Paris","type":"geofencing-centerline","total_length_m":65,"anchor_count":5,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.3506531119346623,48.85477455905468],[2.3505726456642155,48.85470837853573],[2.3504640161991124,48.85462543216177],[2.350282967090607,48.85452042538486],[2.3500791192054753,48.85432982428592]]}},{"type":"Feature","properties":{"name":"Rue de la Harpe","city":"Paris","type":"geofencing-centerline","total_length_m":208,"anchor_count":5,"buffer_width_m":12,"line_color":"#80c7d0","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.34459400177002,48.8531261968825],[2.34459400177002,48.85283852211883],[2.344695925712586,48.85247142554141],[2.34433864633987,48.852104699645174],[2.3436552286148076,48.851476015508126]]}},{"type":"Feature","properties":{"name":"Rue de la Huchette","city":"Paris","type":"geofencing-centerline","total_length_m":138,"anchor_count":4,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3464822769165044,48.852785575663205],[2.3460316658020024,48.85289852803421],[2.3453253327014245,48.85308071110494],[2.344717383384705,48.85323032415026]]}},{"type":"Feature","properties":{"name":"Rue de la Parcheminerie","city":"Paris","type":"geofencing-centerline","total_length_m":133,"anchor_count":3,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3442151,48.8519573],[2.345419897774437,48.851532687750655],[2.3458171,48.8513927]]}},{"type":"Feature","properties":{"name":"Rue des Anglais","city":"Paris","type":"geofencing-centerline","total_length_m":73,"anchor_count":4,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.347984313964844,48.85099418758604],[2.3476302623748784,48.8507153253516],[2.3475337028503422,48.850623547567665],[2.347370088100434,48.850480585684465]]}},{"type":"Feature","properties":{"name":"Rue des Beaux-Arts","city":"Paris","type":"geofencing-centerline","total_length_m":124,"anchor_count":3,"buffer_width_m":12,"line_color":"#e74c3c","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.3347878456115727,48.85644580875804],[2.335753440856934,48.85637168904543],[2.336456179618836,48.856279921630176]]}},{"type":"Feature","properties":{"name":"Rue des Bernardins","city":"Paris","type":"geofencing-centerline","total_length_m":350,"anchor_count":6,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3512271046638493,48.850999482423575],[2.350957708054449,48.85056698421263],[2.3504267692812397,48.84973829953873],[2.3498028516769414,48.848899152930315],[2.3493951559066777,48.84837317427167],[2.3491698503494267,48.848161369224556]]}},{"type":"Feature","properties":{"name":"Rue des Grands Degrés","city":"Paris","type":"geofencing-centerline","total_length_m":45,"anchor_count":2,"buffer_width_m":12,"line_color":"#2ecc71","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3500764369964604,48.85126775345876],[2.3494809865951543,48.851378944321716]]}},{"type":"Feature","properties":{"name":"Rue des Poitevins","city":"Paris","type":"geofencing-centerline","total_length_m":45,"anchor_count":2,"buffer_width_m":12,"line_color":"#d35400","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.34222561120987,48.85254378613744],[2.342815697193146,48.85242200848887]]}},{"type":"Feature","properties":{"name":"Rue des Trois Portes","city":"Paris","type":"geofencing-centerline","total_length_m":66,"anchor_count":2,"buffer_width_m":12,"line_color":"#f39c12","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3482739925384526,48.85130658204213],[2.3489230871200566,48.85089005566754]]}},{"type":"Feature","properties":{"name":"Rue des Ursins","city":"Paris","type":"geofencing-centerline","total_length_m":117,"anchor_count":6,"buffer_width_m":12,"line_color":"#c0392b","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.350631654262543,48.85463337384183],[2.3509602248668675,48.85444718523361],[2.351044759158996,48.8543760890208],[2.351438999176026,48.854060687239105],[2.3515704274177556,48.85400421239645],[2.351685762405396,48.85385684805386]]}},{"type":"Feature","properties":{"name":"Rue du Cloître Notre-Dame","city":"Paris","type":"geofencing-centerline","total_length_m":215,"anchor_count":4,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"4e"},"geometry":{"type":"LineString","coordinates":[[2.349309325218201,48.853544469510155],[2.349783654264597,48.85339321760969],[2.350400095932714,48.853199120520195],[2.3519486188888554,48.85270086121773]]}},{"type":"Feature","properties":{"name":"Rue du Haut Pavé","city":"Paris","type":"geofencing-centerline","total_length_m":23,"anchor_count":2,"buffer_width_m":12,"line_color":"#3498db","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3493683338165288,48.851490134937734],[2.3494970798492436,48.85168074684787]]}},{"type":"Feature","properties":{"name":"Rue du Jardinet","city":"Paris","type":"geofencing-centerline","total_length_m":72,"anchor_count":2,"buffer_width_m":12,"line_color":"#9b59b6","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.303Z","arrondissement":"6e"},"geometry":{"type":"LineString","coordinates":[[2.339701652526856,48.852875584604455],[2.3404312133789067,48.85244671702124]]}},{"type":"Feature","properties":{"name":"Rue du Petit Pont","city":"Paris","type":"geofencing-centerline","total_length_m":86,"anchor_count":3,"buffer_width_m":12,"line_color":"#27ae60","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"5e"},"geometry":{"type":"LineString","coordinates":[[2.3463535308837895,48.85226669743482],[2.346718311309815,48.85291264706266],[2.3467773199081425,48.85298677189672]]}},{"type":"Feature","properties":{"name":"Voie Georges-Pompidou","city":"Paris","type":"geofencing-centerline","total_length_m":1722,"anchor_count":19,"buffer_width_m":12,"line_color":"#f1c40f","source":"OpenStreetMap / Paris Geofencing Editor","generated_at":"2026-03-24T14:26:42.302Z","arrondissement":"8e"},"geometry":{"type":"LineString","coordinates":[[2.2989008,48.8639207],[2.300185286048259,48.864124602973625],[2.3015196454439018,48.864320166984406],[2.302854004839545,48.864515730995194],[2.304193825097507,48.8645724420321],[2.305554260311622,48.86466028426172],[2.3069178026891493,48.864715742967306],[2.3082844831534435,48.864737638376155],[2.3096511636177377,48.864759533785005],[2.311017844082032,48.864781429193854],[2.312384524546326,48.86480332460271],[2.3137512050106204,48.86482522001156],[2.315117830059795,48.864813038693626],[2.316484436156609,48.86478920289566],[2.317851042253423,48.86476536709768],[2.3191375122342666,48.86454835841791],[2.3203330950050742,48.8641122607036],[2.3215286777758823,48.863676162989286],[2.3218858,48.8635459]]}}]};
+}
+
+
+
+// ═══════════════════════════════════════════════════
+//  GÉOFENCING — Algorithme de rééchantillonnage
+// ═══════════════════════════════════════════════════
+let gfCirclesLayer  = null;   // LayerGroup des cercles de prévisualisation
+let gfShowCircles   = false;
+
+const GF_R_EARTH = 6371000;
+
+function gfHaversine(lng1, lat1, lng2, lat2) {
+  const φ1 = lat1*Math.PI/180, φ2 = lat2*Math.PI/180;
+  const dφ = (lat2-lat1)*Math.PI/180, dλ = (lng2-lng1)*Math.PI/180;
+  const a = Math.sin(dφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(dλ/2)**2;
+  return 2 * GF_R_EARTH * Math.asin(Math.sqrt(a));
+}
+
+function gfTotalLength(pts) {
+  // pts: [{lat,lon}]
+  let L = 0;
+  for (let i = 0; i < pts.length-1; i++)
+    L += gfHaversine(pts[i].lon, pts[i].lat, pts[i+1].lon, pts[i+1].lat);
+  return L;
+}
+
+function gfInterpolate(pts, dist) {
+  // Returns {lat,lon} at dist metres from start
+  let acc = 0;
+  for (let i = 0; i < pts.length-1; i++) {
+    const d = gfHaversine(pts[i].lon, pts[i].lat, pts[i+1].lon, pts[i+1].lat);
+    if (acc + d >= dist) {
+      const frac = d > 0 ? (dist - acc) / d : 0;
+      return {
+        lat: pts[i].lat + frac*(pts[i+1].lat - pts[i].lat),
+        lon: pts[i].lon + frac*(pts[i+1].lon - pts[i].lon)
+      };
+    }
+    acc += d;
+  }
+  return pts[pts.length-1];
+}
+
+function gfResample(pts, pas) {
+  const L = gfTotalLength(pts);
+  const centres = [];
+  let d = 0;
+  while (d <= L + 0.01) {
+    centres.push(gfInterpolate(pts, Math.min(d, L)));
+    d += pas;
+  }
+  // Force last point if gap > 1m
+  const last = pts[pts.length-1];
+  if (gfHaversine(centres[centres.length-1].lon, centres[centres.length-1].lat, last.lon, last.lat) > 1) {
+    centres.push(last);
+  }
+  // Anti-chevauchement fin de rue : supprimer le dernier centre si trop proche de l'avant-dernier (< 50% du pas)
+  if (centres.length >= 2) {
+    const prev = centres[centres.length-2];
+    const cur  = centres[centres.length-1];
+    if (gfHaversine(prev.lon, prev.lat, cur.lon, cur.lat) < pas * 0.5) {
+      centres.pop();
+    }
+  }
+  return centres;
+}
+
+function gfComputeForStreet(s) {
+  const pts = s.markers.map(m => { const ll = m.getLatLng(); return {lat:ll.lat, lon:ll.lng}; });
+  if (pts.length < 2) return null;
+  const largeur = s.largeur_m || 10;
+  const rayon   = Math.max(largeur / 2, 15);
+  const pas     = rayon * 2 * 0.8;
+  const centres = gfResample(pts, pas);
+  return { largeur, rayon: Math.round(rayon*10)/10, pas: Math.round(pas*10)/10, centres };
+}
+
+function updateGFStats() {
+  const s = getActive();
+  const gfLbl = document.getElementById('gf-largeur');
+  const gfRay = document.getElementById('gf-rayon');
+  const gfPas = document.getElementById('gf-pas');
+  const gfNb  = document.getElementById('gf-nb');
+  if (!s || !s.markers.length) {
+    [gfLbl, gfRay, gfPas, gfNb].forEach(el => { if(el) el.textContent='—'; });
+    return;
+  }
+  const res = gfComputeForStreet(s);
+  if (!res) return;
+  if (gfLbl) gfLbl.textContent = res.largeur + ' m';
+  if (gfRay) gfRay.textContent = res.rayon + ' m';
+  if (gfPas) gfPas.textContent = res.pas + ' m';
+  if (gfNb)  gfNb.textContent  = res.centres.length;
+}
+
+function renderGeofencingCircles() {
+  if (gfCirclesLayer) { gfCirclesLayer.remove(); gfCirclesLayer = null; }
+  if (!gfShowCircles || !streets.length) return;
+  gfCirclesLayer = L.layerGroup();
+  // Render circles for ALL loaded streets
+  streets.forEach(s => {
+    if (!s.markers || s.markers.length < 2) return;
+    const res = gfComputeForStreet(s);
+    if (!res) return;
+    const isActive = s.id === activeStreetId;
+    const strokeColor = isActive ? '#2ecc71' : '#27ae60';
+    const fillOpacity = isActive ? 0.13 : 0.07;
+    res.centres.forEach(c => {
+      L.circle([c.lat, c.lon], {
+        radius:      res.rayon,
+        color:       strokeColor,
+        weight:      1,
+        fillColor:   '#2ecc71',
+        fillOpacity: fillOpacity,
+        interactive: false
+      }).addTo(gfCirclesLayer);
+    });
+  });
+  gfCirclesLayer.addTo(map);
+}
+
+function toggleGeofencing(on) {
+  gfShowCircles = on;
+  if (gfShowCircles) renderGeofencingCircles();
+  else if (gfCirclesLayer) { gfCirclesLayer.remove(); gfCirclesLayer = null; }
+}
+
+
+function extractLineCoords(geom) {
+  if (!geom) return null;
+  const normRing = r => { const l=r[r.length-1],f=r[0]; return (l[0]===f[0]&&l[1]===f[1])?r.slice(0,-1):r; };
+  if (geom.type === 'LineString') return geom.coordinates;
+  if (geom.type === 'Polygon') return normRing(geom.coordinates[0]);
+  if (geom.type === 'MultiPolygon') {
+    // Retourne la plus grande partie (plus grand anneau extérieur)
+    const largest = geom.coordinates.reduce((best, part) => part[0].length > best[0].length ? part : best);
+    return normRing(largest[0]);
+  }
+  return null;
+}
+
+function loadGeoJSONFeatures(geojson) {
+  const features = geojson.features.filter(f => extractLineCoords(f.geometry));
+  const streetsNeedingArr = [];
+  for (const feat of features) {
+    const pts = extractLineCoords(feat.geometry).map(([lng,lat])=>({lat,lon:lng}));
+    if (pts.length < 2) continue;
+    const name = feat.properties?.name || 'Rue importée';
+    if (streets.find(s => s.name === name)) continue;
+    const color = feat.properties?.color || feat.properties?.line_color || STREET_COLORS[streets.length % STREET_COLORS.length];
+    const arrondissement = feat.properties?.arrondissement || null;
+    const id = ++streetIdCounter;
+    const s = {
+      id, name, markers: [], polyline: null, hitPolyline: null,
+      bufferLayer: null, origPts: pts.map(p=>({...p})), color, loading: false,
+      arrondissement,
+      largeur_m: feat.properties?.largeur_m || null,
+      rayon_m:   feat.properties?.rayon_m   || null,
+      pas_m:     feat.properties?.pas_m     || null,
+    };
+    streets.push(s);
+    activeStreetId = id;
+    buildLineForStreet(s, pts);
+    if (!arrondissement) streetsNeedingArr.push(s);
+  }
+  renderStreetList();
+  updateStats();
+  // Fetch arrondissements for streets that don't have one (staggered to avoid rate-limit)
+  streetsNeedingArr.forEach((s, i) => {
+    setTimeout(() => {
+      const mid = s.markers[Math.floor(s.markers.length/2)];
+      if (!mid) return;
+      const ll = mid.getLatLng();
+      fetchArrondissement(ll.lat, ll.lng).then(arr => {
+        s.arrondissement = arr;
+        renderStreetList();
+      });
+    }, i * 1200);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  BOOT — chargement initial
+// ═══════════════════════════════════════════════════
+(async function boot() {
+  document.getElementById('loading').classList.add('hidden');
+  setStatus('Chargement…', 'loading');
+
+  // 1) Essayer de charger depuis le serveur (si dispo)
+  const loaded = await loadLatestSave();
+
+  if (loaded && streets.length) {
+    setStatus(`${streets.length} rue(s) restaurée(s) depuis la dernière sauvegarde`, 'ready');
+  } else {
+    // 2) Fallback : données embarquées dans le HTML
+    loadGeoJSONFeatures(getEmbeddedGeoJSON());
+    setStatus(`${streets.length} rue(s) chargée(s) — ajoutez-en d'autres !`, 'ready');
+  }
+
+  // Toujours recentrer sur l'Hôtel de Ville au chargement
+  map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+})();
 </script>
 </body>
 </html>
